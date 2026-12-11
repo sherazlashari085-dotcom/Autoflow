@@ -21,38 +21,61 @@ jobs:
 
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Find Android project
+        id: project
+        run: |
+          echo "Repository contents:"
+          ls -la
+          GRADLEW=$(find . -maxdepth 4 -name "gradlew" -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "::error::No Android source project found in this repository. The gradlew file is missing."
+            echo "Upload the full Android Studio project (gradlew, settings.gradle, build.gradle, app folder) to this repository, then run the build again."
+            echo "Files currently in the repository:"
+            find . -maxdepth 3 -type f | head -n 100
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          echo "Android project found in: $PROJECT_DIR"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
       - name: Make Gradle wrapper executable
+        working-directory: ${{ steps.project.outputs.dir }}
         run: chmod +x ./gradlew
 
       - name: Build debug APK
         if: ${{ github.event_name == 'push' || inputs.build_type == 'debug' }}
+        working-directory: ${{ steps.project.outputs.dir }}
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Build release APK
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_type == 'release' }}
+        working-directory: ${{ steps.project.outputs.dir }}
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Find and rename APK
         run: |
-          APK_PATH=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+          APK_PATH=$(find . -path "*/build/outputs/apk/*" -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::Build finished but no APK file was found."
+            exit 1
+          fi
           echo "Found APK: $APK_PATH"
           cp "$APK_PATH" AutoFlow.apk
           ls -lh AutoFlow.apk
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: AutoFlow-APK
           path: AutoFlow.apk
