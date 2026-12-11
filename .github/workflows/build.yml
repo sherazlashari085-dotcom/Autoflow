@@ -1,54 +1,1663 @@
-
-name: AutoFlow APK Build
+name: Build Unilever Monthly POD
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
+    branches: [ main ]
+    paths:
+      - ".github/workflows/build.yml"
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check Android Project
-        run: |
-          if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
-            echo "::error::Android Studio source project is missing."
-            echo "Upload the complete Android project first."
-            exit 1
-          fi
-
-      - name: Setup Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build APK
+      - name: Prepare preinstalled Android SDK
+        shell: bash
         run: |
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug
-          else
-            echo "::error::Gradle Wrapper missing. Complete project setup is required."
-            exit 1
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" -type f | sort | tail -n 1)"
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ]; then
+            yes | "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           fi
+          ls "$ANDROID_HOME/platforms"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Generate Unilever Monthly POD project
+        shell: bash
+        run: |
+          set -e
+          mkdir -p app/src/main/java/com/sheraz/unileverpod
+          mkdir -p app/src/main/res/drawable app/src/main/res/values
+
+          cat > settings.gradle <<'POD_EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "UnileverMonthlyPOD"
+          include ":app"
+          POD_EOF
+
+          cat > build.gradle <<'POD_EOF'
+          plugins {
+              id "com.android.application" version "8.5.2" apply false
+          }
+          POD_EOF
+
+          cat > gradle.properties <<'POD_EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          POD_EOF
+
+          cat > app/build.gradle <<'POD_EOF'
+          plugins {
+              id "com.android.application"
+          }
+
+          android {
+              namespace "com.sheraz.unileverpod"
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.sheraz.unileverpod"
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 3
+                  versionName "1.2.0"
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          POD_EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'POD_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/logo"
+                  android:label="@string/app_name"
+                  android:theme="@style/AppTheme">
+                  <activity
+                      android:name=".SplashActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="false" />
+                  <receiver
+                      android:name=".ReminderReceiver"
+                      android:exported="false" />
+              </application>
+          </manifest>
+          POD_EOF
+
+          cat > app/src/main/java/com/sheraz/unileverpod/MainActivity.java <<'POD_EOF'
+          package com.sheraz.unileverpod;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.app.AlertDialog;
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.text.InputType;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.net.URLEncoder;
+          import java.nio.charset.StandardCharsets;
+          import java.text.SimpleDateFormat;
+          import java.util.ArrayList;
+          import java.util.Calendar;
+          import java.util.Collections;
+          import java.util.Comparator;
+          import java.util.Iterator;
+          import java.util.List;
+          import java.util.Locale;
+          import java.util.UUID;
+
+          public class MainActivity extends Activity {
+              private static final int BLUE = Color.rgb(0, 94, 184);
+              private static final int TEAL = Color.rgb(0, 150, 136);
+              private static final int BG = Color.rgb(244, 248, 255);
+              private static final int CARD = Color.WHITE;
+              private static final int TEXT = Color.rgb(24, 38, 56);
+              private static final int MUTED = Color.rgb(96, 112, 130);
+              private static final int LINE = Color.rgb(214, 226, 242);
+              private static final int GREEN = Color.rgb(22, 163, 74);
+              private static final int RED = Color.rgb(220, 38, 38);
+              private static final String VALID_TILL = "31 December 2035";
+
+              private SharedPreferences prefs;
+              private LinearLayout content;
+              private LinearLayout nav;
+              private String tab = "List";
+              private Calendar shownMonth;
+              private String searchText = "";
+              private String editingId = "";
+              private boolean syncing = false;
+              private TextView syncStatus;
+              private String selectedCategory = "General";
+              private String memberFilter = "All Members";
+              private boolean saveAsCustom = false;
+              private final Handler autoSyncHandler = new Handler(Looper.getMainLooper());
+              private final Runnable autoSyncRunnable = new Runnable() {
+                  @Override public void run() {
+                      if (isSyncConfigured()) syncNow(false, false, true);
+                      autoSyncHandler.postDelayed(this, 30000);
+                  }
+              };
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  prefs = getSharedPreferences("unilever_pod", MODE_PRIVATE);
+                  shownMonth = Calendar.getInstance();
+                  shownMonth.set(Calendar.DAY_OF_MONTH, 1);
+
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                          checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7);
+                  }
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(BG);
+
+                  ScrollView scroll = new ScrollView(this);
+                  content = new LinearLayout(this);
+                  content.setOrientation(LinearLayout.VERTICAL);
+                  content.setPadding(dp(16), dp(16), dp(16), dp(24));
+                  scroll.addView(content);
+                  root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+                  nav = new LinearLayout(this);
+                  nav.setOrientation(LinearLayout.HORIZONTAL);
+                  nav.setBackgroundColor(Color.WHITE);
+                  nav.setPadding(dp(8), dp(6), dp(8), dp(6));
+                  root.addView(nav);
+
+                  setContentView(root);
+                  ensureMembers();
+                  scheduleReminder();
+                  showList();
+                  if (isSyncConfigured()) syncNow(false, true, false);
+                  autoSyncHandler.postDelayed(autoSyncRunnable, 30000);
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (prefs != null && isSyncConfigured()) syncNow(false, false, true);
+              }
+
+              // ---------- data ----------
+              private List<JSONObject> loadItems() {
+                  List<JSONObject> out = new ArrayList<>();
+                  try {
+                      JSONArray arr = new JSONArray(prefs.getString("items_json", "[]"));
+                      for (int i = 0; i < arr.length(); i++) out.add(arr.getJSONObject(i));
+                  } catch (Exception ignored) { }
+                  return out;
+              }
+
+              private void saveItems(List<JSONObject> items) {
+                  JSONArray arr = new JSONArray();
+                  for (JSONObject o : items) arr.put(o);
+                  prefs.edit().putString("items_json", arr.toString()).apply();
+              }
+
+              private List<JSONObject> loadCollection(String prefKey) {
+                  List<JSONObject> out = new ArrayList<>();
+                  try {
+                      JSONArray arr = new JSONArray(prefs.getString(prefKey, "[]"));
+                      for (int i = 0; i < arr.length(); i++) out.add(arr.getJSONObject(i));
+                  } catch (Exception ignored) { }
+                  return out;
+              }
+
+              private void saveCollection(String prefKey, List<JSONObject> list) {
+                  JSONArray arr = new JSONArray();
+                  for (JSONObject o : list) arr.put(o);
+                  prefs.edit().putString(prefKey, arr.toString()).apply();
+              }
+
+              private void upsertCollection(String prefKey, JSONObject item) {
+                  List<JSONObject> list = loadCollection(prefKey);
+                  boolean found = false;
+                  for (int i = 0; i < list.size(); i++) {
+                      if (list.get(i).optString("id").equals(item.optString("id"))) {
+                          list.set(i, item);
+                          found = true;
+                          break;
+                      }
+                  }
+                  if (!found) list.add(item);
+                  saveCollection(prefKey, list);
+              }
+
+              private static final int[] MEMBER_COLORS = {
+                      Color.rgb(0, 94, 184), Color.rgb(22, 163, 74), Color.rgb(124, 58, 237),
+                      Color.rgb(249, 115, 22), Color.rgb(219, 39, 119), Color.rgb(0, 150, 136)
+              };
+
+              private List<JSONObject> loadMembers() {
+                  List<JSONObject> out = new ArrayList<>();
+                  for (JSONObject o : loadCollection("members_json")) {
+                      if (!o.optBoolean("deleted", false)) out.add(o);
+                  }
+                  return out;
+              }
+
+              private void ensureMembers() {
+                  if (!loadMembers().isEmpty()) return;
+                  try {
+                      JSONObject admin = new JSONObject();
+                      admin.put("id", "member-sheraz-khan");
+                      admin.put("name", "Sheraz Khan");
+                      admin.put("role", "Admin");
+                      admin.put("color", MEMBER_COLORS[0]);
+                      admin.put("deleted", false);
+                      admin.put("updated", System.currentTimeMillis());
+                      upsertCollection("members_json", admin);
+                      if (prefs.getString("my_name", "").trim().isEmpty()) {
+                          prefs.edit().putString("my_name", "Sheraz Khan").apply();
+                      }
+                  } catch (Exception ignored) { }
+              }
+
+              private int memberColor(String name) {
+                  for (JSONObject m : loadMembers()) {
+                      if (m.optString("name").equalsIgnoreCase(name)) return m.optInt("color", BLUE);
+                  }
+                  return MEMBER_COLORS[Math.abs(name.hashCode()) % MEMBER_COLORS.length];
+              }
+
+              private List<JSONObject> loadCustomItems() {
+                  List<JSONObject> out = new ArrayList<>();
+                  for (JSONObject o : loadCollection("custom_json")) {
+                      if (!o.optBoolean("deleted", false)) out.add(o);
+                  }
+                  Collections.sort(out, new Comparator<JSONObject>() {
+                      @Override public int compare(JSONObject a, JSONObject b) {
+                          return a.optString("name").compareToIgnoreCase(b.optString("name"));
+                      }
+                  });
+                  return out;
+              }
+
+              private String monthKey(Calendar c) {
+                  return String.format(Locale.US, "%04d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1);
+              }
+
+              private String monthLabel(Calendar c) {
+                  return new SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(c.getTime());
+              }
+
+              private List<JSONObject> monthItems(boolean includeDeleted) {
+                  List<JSONObject> out = new ArrayList<>();
+                  String key = monthKey(shownMonth);
+                  for (JSONObject o : loadItems()) {
+                      if (!key.equals(o.optString("month"))) continue;
+                      if (!includeDeleted && o.optBoolean("deleted", false)) continue;
+                      out.add(o);
+                  }
+                  Collections.sort(out, new Comparator<JSONObject>() {
+                      @Override public int compare(JSONObject a, JSONObject b) {
+                          int x = Boolean.compare(a.optBoolean("bought"), b.optBoolean("bought"));
+                          if (x != 0) return x;
+                          return a.optString("name").compareToIgnoreCase(b.optString("name"));
+                      }
+                  });
+                  return out;
+              }
+
+              private void upsert(JSONObject item) {
+                  List<JSONObject> items = loadItems();
+                  boolean found = false;
+                  for (int i = 0; i < items.size(); i++) {
+                      if (items.get(i).optString("id").equals(item.optString("id"))) {
+                          items.set(i, item);
+                          found = true;
+                          break;
+                      }
+                  }
+                  if (!found) items.add(item);
+                  saveItems(items);
+              }
+
+              private JSONObject findItem(String id) {
+                  for (JSONObject o : loadItems()) if (o.optString("id").equals(id)) return o;
+                  return null;
+              }
+
+              private String myName() {
+                  String n = prefs.getString("my_name", "").trim();
+                  return n.isEmpty() ? "Family Member" : n;
+              }
+
+              private int podDay() {
+                  int d = prefs.getInt("pod_day", 5);
+                  return Math.max(1, Math.min(28, d));
+              }
+
+              private Calendar nextPod() {
+                  Calendar now = Calendar.getInstance();
+                  Calendar pod = Calendar.getInstance();
+                  pod.set(Calendar.DAY_OF_MONTH, podDay());
+                  pod.set(Calendar.HOUR_OF_DAY, 9);
+                  pod.set(Calendar.MINUTE, 0);
+                  pod.set(Calendar.SECOND, 0);
+                  pod.set(Calendar.MILLISECOND, 0);
+                  if (pod.before(now)) pod.add(Calendar.MONTH, 1);
+                  return pod;
+              }
+
+              private long daysToPod() {
+                  Calendar now = Calendar.getInstance();
+                  now.set(Calendar.HOUR_OF_DAY, 0); now.set(Calendar.MINUTE, 0);
+                  now.set(Calendar.SECOND, 0); now.set(Calendar.MILLISECOND, 0);
+                  Calendar pod = nextPod();
+                  pod.set(Calendar.HOUR_OF_DAY, 0);
+                  return Math.round((pod.getTimeInMillis() - now.getTimeInMillis()) / 86400000.0);
+              }
+
+              // ---------- UI helpers ----------
+              private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+              private TextView text(String s, int size, int color, boolean bold) {
+                  TextView t = new TextView(this);
+                  t.setText(s);
+                  t.setTextSize(size * (prefs != null && prefs.getBoolean("font_large", false) ? 1.15f : 1f));
+                  t.setTextColor(color);
+                  t.setPadding(0, dp(3), 0, dp(3));
+                  if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+                  return t;
+              }
+
+              private GradientDrawable rounded(int color, int radius, int stroke) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(color);
+                  g.setCornerRadius(dp(radius));
+                  if (stroke != 0) g.setStroke(dp(1), stroke);
+                  return g;
+              }
+
+              private LinearLayout card() {
+                  LinearLayout c = new LinearLayout(this);
+                  c.setOrientation(LinearLayout.VERTICAL);
+                  c.setPadding(dp(16), dp(14), dp(16), dp(14));
+                  c.setBackground(rounded(CARD, 20, LINE));
+                  c.setElevation(dp(3));
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                  p.setMargins(0, dp(6), 0, dp(6));
+                  c.setLayoutParams(p);
+                  return c;
+              }
+
+              private EditText input(String hint, String value) {
+                  EditText e = new EditText(this);
+                  e.setHint(hint);
+                  e.setText(value == null ? "" : value);
+                  e.setTextSize(17);
+                  e.setTextColor(TEXT);
+                  e.setHintTextColor(MUTED);
+                  e.setSingleLine(true);
+                  e.setPadding(dp(14), dp(12), dp(14), dp(12));
+                  e.setBackground(rounded(Color.rgb(248, 251, 255), 14, LINE));
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                  p.setMargins(0, dp(5), 0, dp(5));
+                  e.setLayoutParams(p);
+                  return e;
+              }
+
+              private Button button(String label, int color) {
+                  Button b = new Button(this);
+                  b.setText(label);
+                  b.setTextSize(16);
+                  b.setTextColor(Color.WHITE);
+                  b.setTypeface(Typeface.DEFAULT_BOLD);
+                  b.setAllCaps(false);
+                  b.setBackground(rounded(color, 16, 0));
+                  b.setElevation(dp(2));
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(54));
+                  p.setMargins(0, dp(6), 0, dp(6));
+                  b.setLayoutParams(p);
+                  return b;
+              }
+
+              private Button smallButton(String label, int color) {
+                  Button b = button(label, color);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1f);
+                  p.setMargins(dp(4), dp(6), dp(4), dp(6));
+                  b.setLayoutParams(p);
+                  b.setTextSize(14);
+                  return b;
+              }
+
+              private LinearLayout row() {
+                  LinearLayout r = new LinearLayout(this);
+                  r.setOrientation(LinearLayout.HORIZONTAL);
+                  r.setGravity(Gravity.CENTER_VERTICAL);
+                  return r;
+              }
+
+              private void header() {
+                  LinearLayout h = new LinearLayout(this);
+                  h.setOrientation(LinearLayout.VERTICAL);
+                  h.setPadding(dp(18), dp(18), dp(18), dp(18));
+                  h.setBackground(rounded(BLUE, 22, 0));
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                  p.setMargins(0, 0, 0, dp(10));
+                  h.setLayoutParams(p);
+                  LinearLayout titleRow = row();
+                  ImageView logoView = new ImageView(this);
+                  logoView.setImageResource(R.drawable.logo);
+                  logoView.setBackground(rounded(Color.WHITE, 18, 0));
+                  logoView.setPadding(dp(6), dp(6), dp(6), dp(6));
+                  LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(72), dp(72));
+                  logoParams.setMargins(0, 0, dp(14), 0);
+                  titleRow.addView(logoView, logoParams);
+                  LinearLayout titleCol = new LinearLayout(this);
+                  titleCol.setOrientation(LinearLayout.VERTICAL);
+                  titleCol.addView(text("Unilever Monthly POD", 25, Color.WHITE, true));
+                  titleCol.addView(text("Monthly Family Shopping List", 15, Color.rgb(219, 234, 254), false));
+                  titleCol.addView(text("Dev by Sheraz Khan", 14, Color.rgb(153, 246, 228), true));
+                  titleRow.addView(titleCol, new LinearLayout.LayoutParams(0, -2, 1f));
+                  h.addView(titleRow);
+                  String pod = new SimpleDateFormat("dd MMMM yyyy", Locale.ENGLISH).format(nextPod().getTime());
+                  h.addView(text("Next POD Visit: " + pod + "  (" + daysToPod() + " days remaining)", 16, Color.WHITE, true));
+                  h.addView(text("Valid until " + VALID_TILL, 14, Color.rgb(191, 219, 254), false));
+                  content.addView(h);
+              }
+
+              private void buildNav() {
+                  nav.removeAllViews();
+                  String[] labels = {"List", "Calendar", "Family"};
+                  for (final String label : labels) {
+                      Button b = new Button(this);
+                      b.setText(label);
+                      b.setTextSize(16);
+                      b.setAllCaps(false);
+                      b.setTypeface(Typeface.DEFAULT_BOLD);
+                      boolean active = label.equals(tab);
+                      b.setTextColor(active ? Color.WHITE : BLUE);
+                      b.setBackground(rounded(active ? BLUE : Color.rgb(232, 242, 255), 14, 0));
+                      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(56), 1f);
+                      p.setMargins(dp(4), dp(2), dp(4), dp(2));
+                      b.setLayoutParams(p);
+                      b.setOnClickListener(v -> {
+                          if (label.equals("List")) showList();
+                          else if (label.equals("Calendar")) showCalendar();
+                          else showFamily();
+                      });
+                      nav.addView(b);
+                  }
+              }
+
+              private void monthSelector() {
+                  LinearLayout r = row();
+                  Button prev = smallButton("< Previous", TEAL);
+                  Button next = smallButton("Next >", TEAL);
+                  TextView label = text(monthLabel(shownMonth), 19, TEXT, true);
+                  label.setGravity(Gravity.CENTER);
+                  prev.setOnClickListener(v -> { shownMonth.add(Calendar.MONTH, -1); refresh(); });
+                  next.setOnClickListener(v -> { shownMonth.add(Calendar.MONTH, 1); refresh(); });
+                  r.addView(prev);
+                  r.addView(label, new LinearLayout.LayoutParams(0, -2, 1.4f));
+                  r.addView(next);
+                  content.addView(r);
+              }
+
+              private void refresh() {
+                  if (tab.equals("Calendar")) showCalendar();
+                  else if (tab.equals("Family")) showFamily();
+                  else showList();
+              }
+
+              // ---------- List screen ----------
+              private void showList() {
+                  tab = "List";
+                  content.removeAllViews();
+                  buildNav();
+                  header();
+                  monthSelector();
+
+                  List<JSONObject> items = monthItems(false);
+                  int bought = 0;
+                  for (JSONObject o : items) if (o.optBoolean("bought")) bought++;
+
+                  LinearLayout summary = card();
+                  int percent = items.isEmpty() ? 0 : Math.round(bought * 100f / items.size());
+                  summary.addView(text(monthLabel(shownMonth) + " Shopping List", 21, TEXT, true));
+                  summary.addView(text("Total Items: " + items.size() + "    Purchased: " + bought + "    Remaining: " + (items.size() - bought), 16, MUTED, false));
+                  summary.addView(text("Progress: " + percent + "% completed", 16, BLUE, true));
+                  long lastSync = prefs.getLong("last_sync", 0);
+                  summary.addView(text(lastSync == 0 ? "Last Sync: Not synced yet" :
+                          "Last Sync: " + new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH).format(new java.util.Date(lastSync)), 14, MUTED, false));
+                  if (!isSyncConfigured()) {
+                      summary.addView(text("Family Sync is not configured yet. Set it up in the Family tab so every family member sees the same list. WhatsApp sharing still works.", 14, RED, false));
+                  } else {
+                      summary.addView(text("Family Sync: ON — new items will appear for everyone after sync (internet required).", 14, GREEN, true));
+                  }
+                  content.addView(summary);
+
+                  // Member filter: admin can view all members or one member
+                  LinearLayout filterCard = card();
+                  filterCard.addView(text("View Items By Member", 17, TEXT, true));
+                  filterCard.addView(text("You are using profile: " + myName() + "  •  Family members: " + loadMembers().size() + " / 6", 14, MUTED, false));
+                  List<String> filterNames = new ArrayList<>();
+                  filterNames.add("All Members");
+                  for (JSONObject m : loadMembers()) filterNames.add(m.optString("name"));
+                  for (JSONObject o : items) {
+                      String by = o.optString("by", "");
+                      if (!by.isEmpty() && !filterNames.contains(by)) filterNames.add(by);
+                  }
+                  for (int i = 0; i < filterNames.size(); i += 3) {
+                      LinearLayout fr = row();
+                      for (int j = i; j < Math.min(i + 3, filterNames.size()); j++) {
+                          final String fname = filterNames.get(j);
+                          Button fb = smallButton(fname, fname.equals(memberFilter) ? BLUE : Color.rgb(100, 116, 139));
+                          fb.setTextSize(12);
+                          fb.setOnClickListener(v -> { memberFilter = fname; showList(); });
+                          fr.addView(fb);
+                      }
+                      filterCard.addView(fr);
+                  }
+                  content.addView(filterCard);
+
+                  // Add / edit form
+                  final JSONObject editing = editingId.isEmpty() ? null : findItem(editingId);
+                  LinearLayout form = card();
+                  form.addView(text(editing == null ? "Add New Item" : "Edit Item", 20, TEXT, true));
+                  final EditText name = input("Item name (e.g. Surf Excel 1kg)",
+                          editing == null ? prefs.getString("draft_name", "") : editing.optString("name"));
+                  form.addView(name);
+                  LinearLayout qr = row();
+                  final EditText qty = input("Quantity", editing == null ? prefs.getString("draft_qty", "1") : editing.optString("qty", "1"));
+                  qty.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+                  final EditText unit = input("Unit (packet / kg / bottle)", editing == null ? prefs.getString("draft_unit", "packet") : editing.optString("unit", "packet"));
+                  qr.addView(qty, new LinearLayout.LayoutParams(0, -2, 1f));
+                  qr.addView(unit, new LinearLayout.LayoutParams(0, -2, 1f));
+                  form.addView(qr);
+                  final EditText note = input("Note (optional)", editing == null ? prefs.getString("draft_note", "") : editing.optString("note"));
+                  form.addView(note);
+                  if (editing != null && !editing.optString("cat").isEmpty()) selectedCategory = editing.optString("cat");
+                  form.addView(text("Category:", 14, MUTED, true));
+                  String[] categories = {"General", "Soap & Shampoo", "Tea & Food", "Cleaning", "Personal Care", "Other"};
+                  for (int i = 0; i < categories.length; i += 3) {
+                      LinearLayout cr = row();
+                      for (int j = i; j < Math.min(i + 3, categories.length); j++) {
+                          final String cat = categories[j];
+                          Button chip = smallButton(cat, cat.equals(selectedCategory) ? BLUE : Color.rgb(100, 116, 139));
+                          chip.setTextSize(12);
+                          chip.setOnClickListener(v -> {
+                              selectedCategory = cat;
+                              // Preserve typed values by saving them in preferences temporarily
+                              prefs.edit().putString("draft_name", name.getText().toString())
+                                      .putString("draft_qty", qty.getText().toString())
+                                      .putString("draft_unit", unit.getText().toString())
+                                      .putString("draft_note", note.getText().toString()).apply();
+                              showList();
+                          });
+                          cr.addView(chip);
+                      }
+                      form.addView(cr);
+                  }
+                  LinearLayout qtyRow = row();
+                  Button minus = smallButton("Quantity −", TEAL);
+                  Button plus = smallButton("Quantity +", TEAL);
+                  minus.setOnClickListener(v -> {
+                      try { int q = Math.max(1, Integer.parseInt(qty.getText().toString().trim()) - 1); qty.setText(String.valueOf(q)); }
+                      catch (Exception e) { qty.setText("1"); }
+                  });
+                  plus.setOnClickListener(v -> {
+                      try { int q = Integer.parseInt(qty.getText().toString().trim()) + 1; qty.setText(String.valueOf(q)); }
+                      catch (Exception e) { qty.setText("1"); }
+                  });
+                  qtyRow.addView(minus); qtyRow.addView(plus);
+                  form.addView(qtyRow);
+                  final EditText customCategory = input("Custom category (optional — write your own)",
+                          prefs.getString("draft_custom_cat", ""));
+                  form.addView(customCategory);
+                  Button customToggle = button(saveAsCustom
+                          ? "Save as Custom Quick Item: ON"
+                          : "Save as Custom Quick Item: OFF", saveAsCustom ? GREEN : Color.rgb(100, 116, 139));
+                  customToggle.setOnClickListener(v -> {
+                      saveAsCustom = !saveAsCustom;
+                      prefs.edit().putString("draft_name", name.getText().toString())
+                              .putString("draft_qty", qty.getText().toString())
+                              .putString("draft_unit", unit.getText().toString())
+                              .putString("draft_note", note.getText().toString())
+                              .putString("draft_custom_cat", customCategory.getText().toString()).apply();
+                      showList();
+                  });
+                  form.addView(customToggle);
+                  form.addView(text("Custom option: write any item, quantity, unit or category yourself. Turn ON Save as Custom Quick Item and it will appear in Quick Add for the whole family after sync.", 13, MUTED, false));
+
+                  List<JSONObject> customItems = loadCustomItems();
+                  if (!customItems.isEmpty()) {
+                      form.addView(text("Family Custom Items — tap to use:", 14, BLUE, true));
+                      for (int i = 0; i < customItems.size(); i += 2) {
+                          LinearLayout cr2 = row();
+                          for (int j = i; j < Math.min(i + 2, customItems.size()); j++) {
+                              final JSONObject custom = customItems.get(j);
+                              Button cb = smallButton(custom.optString("name"), TEAL);
+                              cb.setOnClickListener(v -> {
+                                  name.setText(custom.optString("name"));
+                                  if (!custom.optString("unit").isEmpty()) unit.setText(custom.optString("unit"));
+                                  selectedCategory = custom.optString("cat", "General");
+                                  customCategory.setText("");
+                                  Toast.makeText(this, "Custom item selected: " + custom.optString("name"), Toast.LENGTH_SHORT).show();
+                              });
+                              cr2.addView(cb);
+                          }
+                          form.addView(cr2);
+                      }
+                  }
+                  form.addView(text("Quick Add — tap a product name:", 14, MUTED, true));
+                  String[] quick = {"Surf Excel", "Lux Soap", "Lifebuoy Soap", "Sunsilk Shampoo",
+                          "Clear Shampoo", "Dove Soap", "Vaseline", "Ponds Cream",
+                          "Glow & Lovely", "Knorr", "Lipton Tea", "Brooke Bond Tea"};
+                  for (int i = 0; i < quick.length; i += 2) {
+                      LinearLayout r = row();
+                      for (int j = i; j < Math.min(i + 2, quick.length); j++) {
+                          final String q = quick[j];
+                          Button qb = smallButton(q, Color.rgb(71, 85, 105));
+                          qb.setOnClickListener(v -> name.setText(q));
+                          r.addView(qb);
+                      }
+                      form.addView(r);
+                  }
+
+                  Button add = button(editing == null ? "Add to List" : "Save Changes", BLUE);
+                  add.setOnClickListener(v -> {
+                      final String n = name.getText().toString().trim();
+                      if (n.isEmpty()) {
+                          Toast.makeText(this, "Please enter an item name", Toast.LENGTH_SHORT).show();
+                          return;
+                      }
+                      final Runnable doSave = () -> {
+                          try {
+                              JSONObject o = editing == null ? new JSONObject() : new JSONObject(editing.toString());
+                              if (editing == null) {
+                                  o.put("id", UUID.randomUUID().toString());
+                                  o.put("month", monthKey(shownMonth));
+                                  o.put("bought", false);
+                                  o.put("deleted", false);
+                                  o.put("by", myName());
+                              }
+                              o.put("name", n);
+                              o.put("qty", qty.getText().toString().trim().isEmpty() ? "1" : qty.getText().toString().trim());
+                              o.put("unit", unit.getText().toString().trim());
+                              o.put("note", note.getText().toString().trim());
+                              String finalCategory = customCategory.getText().toString().trim().isEmpty()
+                                      ? selectedCategory : customCategory.getText().toString().trim();
+                              o.put("cat", finalCategory);
+                              if (saveAsCustom && editing == null) {
+                                  JSONObject template = new JSONObject();
+                                  template.put("id", "custom-" + n.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-"));
+                                  template.put("name", n);
+                                  template.put("unit", unit.getText().toString().trim());
+                                  template.put("cat", finalCategory);
+                                  template.put("by", myName());
+                                  template.put("deleted", false);
+                                  template.put("updated", System.currentTimeMillis());
+                                  upsertCollection("custom_json", template);
+                              }
+                              o.put("updated", System.currentTimeMillis());
+                              upsert(o);
+                              editingId = "";
+                              prefs.edit().remove("draft_name").remove("draft_qty").remove("draft_unit").remove("draft_note").remove("draft_custom_cat").apply();
+                              saveAsCustom = false;
+                              Toast.makeText(this, "Added: " + n, Toast.LENGTH_SHORT).show();
+                              showList();
+                              if (isSyncConfigured()) syncNow(false, true, false);
+                          } catch (Exception e) {
+                              Toast.makeText(this, "Could not save the item", Toast.LENGTH_SHORT).show();
+                          }
+                      };
+                      boolean duplicate = false;
+                      if (editing == null) {
+                          for (JSONObject existing : monthItems(false)) {
+                              if (existing.optString("name").equalsIgnoreCase(n)) { duplicate = true; break; }
+                          }
+                      }
+                      if (duplicate) {
+                          new AlertDialog.Builder(this)
+                                  .setTitle("Already in List")
+                                  .setMessage("\"" + n + "\" is already in this month's list. Add it again?")
+                                  .setPositiveButton("Add Anyway", (dialog, which) -> doSave.run())
+                                  .setNegativeButton("Cancel", null)
+                                  .show();
+                      } else {
+                          doSave.run();
+                      }
+                  });
+                  form.addView(add);
+                  if (editing != null) {
+                      Button cancel = button("Cancel Editing", MUTED);
+                      cancel.setOnClickListener(v -> { editingId = ""; showList(); });
+                      form.addView(cancel);
+                  }
+                  content.addView(form);
+
+                  // Search
+                  LinearLayout sr = row();
+                  final EditText search = input("Search items", searchText);
+                  Button go = smallButton("Search", TEAL);
+                  go.setOnClickListener(v -> { searchText = search.getText().toString().trim().toLowerCase(Locale.ROOT); showList(); });
+                  sr.addView(search, new LinearLayout.LayoutParams(0, -2, 2f));
+                  sr.addView(go);
+                  content.addView(sr);
+
+                  // Items
+                  int shown = 0;
+                  boolean remainingHeadingShown = false;
+                  boolean purchasedHeadingShown = false;
+                  for (final JSONObject o : items) {
+                      if (!searchText.isEmpty() && !o.optString("name").toLowerCase(Locale.ROOT).contains(searchText)) continue;
+                      if (!memberFilter.equals("All Members") && !o.optString("by", "").equalsIgnoreCase(memberFilter)) continue;
+                      shown++;
+                      if (!o.optBoolean("bought") && !remainingHeadingShown) {
+                          content.addView(text("Remaining Items", 20, TEXT, true));
+                          remainingHeadingShown = true;
+                      }
+                      if (o.optBoolean("bought") && !purchasedHeadingShown) {
+                          content.addView(text("Purchased Items", 20, GREEN, true));
+                          purchasedHeadingShown = true;
+                      }
+                      LinearLayout c = card();
+                      LinearLayout r = row();
+                      final boolean isBought = o.optBoolean("bought");
+                      Button tick = smallButton(isBought ? "✓ Purchased" : "○ Remaining", isBought ? GREEN : TEAL);
+                      tick.setOnClickListener(v -> {
+                          try {
+                              JSONObject copy = new JSONObject(o.toString());
+                              copy.put("bought", !isBought);
+                              copy.put("updated", System.currentTimeMillis());
+                              upsert(copy);
+                              showList();
+                              if (isSyncConfigured()) syncNow(false, true, false);
+                          } catch (Exception ignored) { }
+                      });
+                      TextView title = text(o.optString("name"), 19, TEXT, true);
+                      if (isBought) title.setPaintFlags(title.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+                      title.setOnClickListener(v -> { editingId = o.optString("id"); showList(); });
+                      r.addView(tick);
+                      r.addView(title, new LinearLayout.LayoutParams(0, -2, 1.6f));
+                      c.addView(r);
+                      String detail = o.optString("qty", "1") + " " + o.optString("unit")
+                              + "   •   " + (o.optString("cat").isEmpty() ? "General" : o.optString("cat"))
+                              + "   •   Added by: " + o.optString("by", "-");
+                      c.addView(text("● " + detail, 15, memberColor(o.optString("by", "")), false));
+                      if (!o.optString("note").isEmpty()) c.addView(text("Note: " + o.optString("note"), 15, MUTED, false));
+                      c.addView(text("Tap the item name to edit", 12, MUTED, false));
+                      Button del = button("Delete Item", RED);
+                      del.setOnClickListener(v -> new AlertDialog.Builder(this)
+                              .setTitle("Delete Item")
+                              .setMessage("Delete \"" + o.optString("name") + "\" from the list?")
+                              .setPositiveButton("Delete", (dialog, which) -> {
+                                  try {
+                                      JSONObject copy = new JSONObject(o.toString());
+                                      copy.put("deleted", true);
+                                      copy.put("updated", System.currentTimeMillis());
+                                      upsert(copy);
+                                      if (editingId.equals(o.optString("id"))) editingId = "";
+                                      showList();
+                                      if (isSyncConfigured()) syncNow(false, true, false);
+                                  } catch (Exception ignored) { }
+                              })
+                              .setNegativeButton("Cancel", null)
+                              .show());
+                      c.addView(del);
+                      content.addView(c);
+                  }
+                  if (shown == 0) {
+                      LinearLayout empty = card();
+                      empty.addView(text("This month list is empty.", 18, TEXT, true));
+                      empty.addView(text("Add the first item above, or select All Members. Items added by 4 to 6 family members will appear here after sync.", 15, MUTED, false));
+                      content.addView(empty);
+                  }
+
+                  Button wa = button("Share List on WhatsApp", GREEN);
+                  wa.setOnClickListener(v -> shareList());
+                  content.addView(wa);
+
+                  Button copyPrev = button("Copy Previous Month List", TEAL);
+                  copyPrev.setOnClickListener(v -> copyPreviousMonth());
+                  content.addView(copyPrev);
+
+                  Button refreshBtn = button("Refresh Family List (Sync)", BLUE);
+                  refreshBtn.setOnClickListener(v -> {
+                      if (isSyncConfigured()) syncNow(true, true, false);
+                      else Toast.makeText(this, "Please set up sync in the Family tab first", Toast.LENGTH_LONG).show();
+                  });
+                  content.addView(refreshBtn);
+              }
+
+              private void copyPreviousMonth() {
+                  Calendar prev = (Calendar) shownMonth.clone();
+                  prev.add(Calendar.MONTH, -1);
+                  String prevKey = monthKey(prev);
+                  String thisKey = monthKey(shownMonth);
+                  List<String> existing = new ArrayList<>();
+                  for (JSONObject o : monthItems(false)) existing.add(o.optString("name").toLowerCase(Locale.ROOT));
+                  int added = 0;
+                  for (JSONObject o : loadItems()) {
+                      if (!prevKey.equals(o.optString("month")) || o.optBoolean("deleted")) continue;
+                      if (existing.contains(o.optString("name").toLowerCase(Locale.ROOT))) continue;
+                      try {
+                          JSONObject copy = new JSONObject(o.toString());
+                          copy.put("id", UUID.randomUUID().toString());
+                          copy.put("month", thisKey);
+                          copy.put("bought", false);
+                          copy.put("updated", System.currentTimeMillis());
+                          upsert(copy);
+                          added++;
+                      } catch (Exception ignored) { }
+                  }
+                  Toast.makeText(this, added == 0 ? "No new items found to copy" : added + " items copied", Toast.LENGTH_LONG).show();
+                  showList();
+                  if (added > 0 && isSyncConfigured()) syncNow(false, true, false);
+              }
+
+              private String listAsText() {
+                  StringBuilder sb = new StringBuilder();
+                  sb.append("Unilever Monthly POD — ").append(monthLabel(shownMonth)).append("\n");
+                  sb.append("Next POD Visit: ").append(new SimpleDateFormat("dd MMMM yyyy", Locale.ENGLISH).format(nextPod().getTime())).append("\n\n");
+                  int i = 1;
+                  for (JSONObject o : monthItems(false)) {
+                      sb.append(o.optBoolean("bought") ? "✓ " : "• ");
+                      sb.append(i++).append(". ").append(o.optString("name"))
+                              .append(" — ").append(o.optString("qty", "1")).append(" ").append(o.optString("unit"));
+                      if (!o.optString("note").isEmpty()) sb.append(" (").append(o.optString("note")).append(")");
+                      sb.append("  [").append(o.optString("by", "-")).append("]\n");
+                  }
+                  if (i == 1) sb.append("The list is empty.\n");
+                  return sb.toString();
+              }
+
+              private void shareList() {
+                  Intent intent = new Intent(Intent.ACTION_SEND);
+                  intent.setType("text/plain");
+                  intent.putExtra(Intent.EXTRA_TEXT, listAsText());
+                  intent.setPackage("com.whatsapp");
+                  try {
+                      startActivity(intent);
+                  } catch (Exception e) {
+                      intent.setPackage(null);
+                      startActivity(Intent.createChooser(intent, "Share List"));
+                  }
+              }
+
+              // ---------- Calendar screen ----------
+              private void showCalendar() {
+                  tab = "Calendar";
+                  content.removeAllViews();
+                  buildNav();
+                  header();
+                  monthSelector();
+
+                  LinearLayout info = card();
+                  info.addView(text("Select POD Visit Date", 20, TEXT, true));
+                  info.addView(text("Tap the date on which you visit the Unilever POD shop every month. The same date will be saved for every month and you will receive a reminder 2 days before.", 15, MUTED, false));
+                  info.addView(text("Current POD Date: " + podDay() + " of every month", 17, BLUE, true));
+                  content.addView(info);
+
+                  LinearLayout cal = card();
+                  String[] days = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+                  LinearLayout head = row();
+                  for (String d : days) {
+                      TextView t = text(d, 14, MUTED, true);
+                      t.setGravity(Gravity.CENTER);
+                      head.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+                  }
+                  cal.addView(head);
+
+                  Calendar first = (Calendar) shownMonth.clone();
+                  first.set(Calendar.DAY_OF_MONTH, 1);
+                  int startDow = first.get(Calendar.DAY_OF_WEEK) - 1; // Sunday = 0
+                  int maxDay = first.getActualMaximum(Calendar.DAY_OF_MONTH);
+                  Calendar today = Calendar.getInstance();
+                  boolean sameMonth = today.get(Calendar.YEAR) == shownMonth.get(Calendar.YEAR)
+                          && today.get(Calendar.MONTH) == shownMonth.get(Calendar.MONTH);
+
+                  int day = 1;
+                  for (int week = 0; week < 6 && day <= maxDay; week++) {
+                      LinearLayout r = row();
+                      for (int col = 0; col < 7; col++) {
+                          if ((week == 0 && col < startDow) || day > maxDay) {
+                              TextView blank = text("", 16, TEXT, false);
+                              r.addView(blank, new LinearLayout.LayoutParams(0, dp(52), 1f));
+                          } else {
+                              final int d = day;
+                              Button b = new Button(this);
+                              b.setText(String.valueOf(d));
+                              b.setTextSize(16);
+                              b.setAllCaps(false);
+                              boolean isPod = d == podDay();
+                              boolean isToday = sameMonth && d == today.get(Calendar.DAY_OF_MONTH);
+                              if (isPod) {
+                                  b.setTextColor(Color.WHITE);
+                                  b.setTypeface(Typeface.DEFAULT_BOLD);
+                                  b.setBackground(rounded(GREEN, 12, 0));
+                              } else if (isToday) {
+                                  b.setTextColor(Color.WHITE);
+                                  b.setTypeface(Typeface.DEFAULT_BOLD);
+                                  b.setBackground(rounded(BLUE, 12, 0));
+                              } else {
+                                  b.setTextColor(TEXT);
+                                  b.setBackground(rounded(Color.rgb(238, 245, 255), 12, LINE));
+                              }
+                              LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1f);
+                              p.setMargins(dp(2), dp(2), dp(2), dp(2));
+                              b.setLayoutParams(p);
+                              b.setOnClickListener(v -> {
+                                  int save = Math.min(d, 28);
+                                  prefs.edit().putInt("pod_day", save).apply();
+                                  scheduleReminder();
+                                  Toast.makeText(this, "POD date saved: " + save + " of every month", Toast.LENGTH_LONG).show();
+                                  showCalendar();
+                              });
+                              r.addView(b);
+                              day++;
+                          }
+                      }
+                      cal.addView(r);
+                  }
+                  cal.addView(text("Green = POD date   •   Blue = Today", 14, MUTED, false));
+                  cal.addView(text("Note: If you select 29, 30 or 31, the app saves 28 so the date also occurs in February.", 13, MUTED, false));
+                  content.addView(cal);
+
+                  LinearLayout count = card();
+                  count.addView(text(monthLabel(shownMonth) + " list contains " + monthItems(false).size() + " items.", 17, TEXT, true));
+                  Button goList = button("View This Month List", BLUE);
+                  goList.setOnClickListener(v -> showList());
+                  count.addView(goList);
+                  content.addView(count);
+              }
+
+              // ---------- Family / sync screen ----------
+              private boolean isSyncConfigured() {
+                  return !prefs.getString("firebase_url", "").trim().isEmpty()
+                          && !prefs.getString("family_code", "").trim().isEmpty();
+              }
+
+              private void showFamily() {
+                  tab = "Family";
+                  content.removeAllViews();
+                  buildNav();
+                  header();
+
+                  LinearLayout intro = card();
+                  intro.addView(text("Share the List With Family", 20, TEXT, true));
+                  intro.addView(text("Installing the APK alone does not connect phones. To show the same list to everyone, set up a free online database (Firebase) once. Then enter the same Database URL and Family Code on every phone — anything anyone adds will appear for everyone after sync.", 15, MUTED, false));
+                  intro.addView(text(isSyncConfigured() ? "Sync Status: CONFIGURED" : "Sync Status: NOT CONFIGURED", 16,
+                          isSyncConfigured() ? GREEN : RED, true));
+                  content.addView(intro);
+
+                  // Family members dashboard (designed for 4 to 6 users)
+                  ensureMembers();
+                  LinearLayout membersCard = card();
+                  membersCard.addView(text("Family Members (4 to 6 Users)", 20, TEXT, true));
+                  membersCard.addView(text("Add up to 6 family members. On each phone, select that person profile. Every item shows who added it, and the Admin can see every member data in this app after sync.", 14, MUTED, false));
+                  membersCard.addView(text("Current Profile: " + myName(), 16, BLUE, true));
+                  List<JSONObject> members = loadMembers();
+                  List<JSONObject> thisMonth = monthItems(false);
+                  for (final JSONObject member : members) {
+                      String mName = member.optString("name");
+                      int total = 0, remaining = 0, purchased = 0;
+                      for (JSONObject o : thisMonth) {
+                          if (o.optString("by", "").equalsIgnoreCase(mName)) {
+                              total++;
+                              if (o.optBoolean("bought")) purchased++; else remaining++;
+                          }
+                      }
+                      LinearLayout mc = card();
+                      mc.addView(text("● " + mName + "  (" + member.optString("role", "Member") + ")",
+                              18, member.optInt("color", BLUE), true));
+                      mc.addView(text("This month: Total " + total + "  •  Remaining " + remaining + "  •  Purchased " + purchased, 14, MUTED, false));
+                      LinearLayout mr = row();
+                      Button useProfile = smallButton(mName.equalsIgnoreCase(myName()) ? "Current Profile" : "Use This Profile", BLUE);
+                      useProfile.setOnClickListener(v -> {
+                          prefs.edit().putString("my_name", mName).apply();
+                          Toast.makeText(this, "Profile selected: " + mName, Toast.LENGTH_SHORT).show();
+                          showFamily();
+                      });
+                      Button viewItems = smallButton("View Items", TEAL);
+                      viewItems.setOnClickListener(v -> { memberFilter = mName; showList(); });
+                      mr.addView(useProfile);
+                      mr.addView(viewItems);
+                      mc.addView(mr);
+                      if (!member.optString("role", "").equals("Admin")) {
+                          Button renameMember = button("Edit Member Name", TEAL);
+                          renameMember.setOnClickListener(v -> {
+                              final EditText renameInput = input("Enter member name yourself", mName);
+                              new AlertDialog.Builder(this)
+                                      .setTitle("Edit Member Name")
+                                      .setView(renameInput)
+                                      .setPositiveButton("Save", (dialog, which) -> {
+                                          String newName = renameInput.getText().toString().trim();
+                                          if (newName.isEmpty()) return;
+                                          try {
+                                              JSONObject copy = new JSONObject(member.toString());
+                                              copy.put("name", newName);
+                                              copy.put("updated", System.currentTimeMillis());
+                                              upsertCollection("members_json", copy);
+                                              if (myName().equalsIgnoreCase(mName)) {
+                                                  prefs.edit().putString("my_name", newName).apply();
+                                              }
+                                              for (JSONObject item : loadItems()) {
+                                                  if (item.optString("by", "").equalsIgnoreCase(mName)) {
+                                                      item.put("by", newName);
+                                                      item.put("updated", System.currentTimeMillis());
+                                                      upsert(item);
+                                                  }
+                                              }
+                                              if (memberFilter.equalsIgnoreCase(mName)) memberFilter = newName;
+                                              showFamily();
+                                              if (isSyncConfigured()) syncNow(false, false, false);
+                                          } catch (Exception ignored) { }
+                                      })
+                                      .setNegativeButton("Cancel", null)
+                                      .show();
+                          });
+                          mc.addView(renameMember);
+                          Button removeMember = button("Remove Member", RED);
+                          removeMember.setOnClickListener(v -> new AlertDialog.Builder(this)
+                                  .setTitle("Remove Member")
+                                  .setMessage("Remove " + mName + " from the family list?")
+                                  .setPositiveButton("Remove", (dialog, which) -> {
+                                      try {
+                                          JSONObject copy = new JSONObject(member.toString());
+                                          copy.put("deleted", true);
+                                          copy.put("updated", System.currentTimeMillis());
+                                          upsertCollection("members_json", copy);
+                                          showFamily();
+                                          if (isSyncConfigured()) syncNow(false, false, false);
+                                      } catch (Exception ignored) { }
+                                  })
+                                  .setNegativeButton("Cancel", null)
+                                  .show());
+                          mc.addView(removeMember);
+                      }
+                      membersCard.addView(mc);
+                  }
+                  for (int slot = members.size() + 1; slot <= 6; slot++) {
+                      LinearLayout emptySlot = card();
+                      emptySlot.addView(text("Empty Slot " + slot + " / 6", 16, MUTED, true));
+                      emptySlot.addView(text("No name added yet. You will add the name yourself below.", 13, MUTED, false));
+                      membersCard.addView(emptySlot);
+                  }
+                  final EditText newMember = input("Enter member name yourself", "");
+                  membersCard.addView(newMember);
+                  Button addMember = button("Add Family Member (" + members.size() + " / 6)", GREEN);
+                  addMember.setOnClickListener(v -> {
+                      String n = newMember.getText().toString().trim();
+                      if (n.isEmpty()) {
+                          Toast.makeText(this, "Please enter the member name", Toast.LENGTH_SHORT).show();
+                          return;
+                      }
+                      if (loadMembers().size() >= 6) {
+                          Toast.makeText(this, "Maximum 6 family members are allowed", Toast.LENGTH_LONG).show();
+                          return;
+                      }
+                      for (JSONObject m : loadMembers()) {
+                          if (m.optString("name").equalsIgnoreCase(n)) {
+                              Toast.makeText(this, "This member already exists", Toast.LENGTH_LONG).show();
+                              return;
+                          }
+                      }
+                      try {
+                          JSONObject member = new JSONObject();
+                          member.put("id", UUID.randomUUID().toString());
+                          member.put("name", n);
+                          member.put("role", "Member");
+                          member.put("color", MEMBER_COLORS[loadMembers().size() % MEMBER_COLORS.length]);
+                          member.put("deleted", false);
+                          member.put("updated", System.currentTimeMillis());
+                          upsertCollection("members_json", member);
+                          Toast.makeText(this, "Member added: " + n, Toast.LENGTH_SHORT).show();
+                          showFamily();
+                          if (isSyncConfigured()) syncNow(false, false, false);
+                      } catch (Exception ignored) { }
+                  });
+                  membersCard.addView(addMember);
+                  Button viewAll = button("View All Members Items", BLUE);
+                  viewAll.setOnClickListener(v -> { memberFilter = "All Members"; showList(); });
+                  membersCard.addView(viewAll);
+                  content.addView(membersCard);
+
+                  // Custom items management
+                  LinearLayout customCard = card();
+                  customCard.addView(text("Family Custom Items", 18, TEXT, true));
+                  List<JSONObject> customs = loadCustomItems();
+                  if (customs.isEmpty()) {
+                      customCard.addView(text("No custom items yet. In the List tab, write any item yourself and turn ON Save as Custom Quick Item.", 14, MUTED, false));
+                  }
+                  for (final JSONObject custom : customs) {
+                      LinearLayout cr3 = row();
+                      TextView ct = text(custom.optString("name") + "  •  " + custom.optString("cat", "General")
+                              + "  •  by " + custom.optString("by", "-"), 15, TEXT, false);
+                      Button delCustom = smallButton("Delete", RED);
+                      delCustom.setOnClickListener(v -> {
+                          try {
+                              JSONObject copy = new JSONObject(custom.toString());
+                              copy.put("deleted", true);
+                              copy.put("updated", System.currentTimeMillis());
+                              upsertCollection("custom_json", copy);
+                              showFamily();
+                              if (isSyncConfigured()) syncNow(false, false, false);
+                          } catch (Exception ignored) { }
+                      });
+                      cr3.addView(ct, new LinearLayout.LayoutParams(0, -2, 1.6f));
+                      cr3.addView(delCustom);
+                      customCard.addView(cr3);
+                  }
+                  content.addView(customCard);
+
+                  LinearLayout form = card();
+                  form.addView(text("Your Details", 20, TEXT, true));
+                  final EditText name = input("Your name", prefs.getString("my_name", ""));
+                  form.addView(name);
+                  final EditText code = input("Family Code (same on all phones, keep it long)", prefs.getString("family_code", ""));
+                  form.addView(code);
+                  final EditText url = input("Firebase Database URL (https://...firebasedatabase.app)", prefs.getString("firebase_url", ""));
+                  form.addView(url);
+                  Button save = button("Save Settings", BLUE);
+                  save.setOnClickListener(v -> {
+                      String u = url.getText().toString().trim();
+                      while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+                      prefs.edit()
+                              .putString("my_name", name.getText().toString().trim())
+                              .putString("family_code", code.getText().toString().trim())
+                              .putString("firebase_url", u)
+                              .apply();
+                      Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show();
+                      showFamily();
+                      if (isSyncConfigured()) syncNow(true, true, false);
+                  });
+                  form.addView(save);
+
+                  Button gen = button("Generate New Family Code", TEAL);
+                  gen.setOnClickListener(v -> {
+                      String c = "POD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT)
+                              + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase(Locale.ROOT);
+                      code.setText(c);
+                      Toast.makeText(this, "Code generated — now tap Save Settings", Toast.LENGTH_LONG).show();
+                  });
+                  form.addView(gen);
+
+                  Button sync = button("Sync Now", GREEN);
+                  sync.setOnClickListener(v -> {
+                      if (isSyncConfigured()) syncNow(true, true, false);
+                      else Toast.makeText(this, "Please save the URL and Family Code first", Toast.LENGTH_LONG).show();
+                  });
+                  form.addView(sync);
+                  syncStatus = text("", 14, MUTED, false);
+                  form.addView(syncStatus);
+                  content.addView(form);
+
+                  LinearLayout steps = card();
+                  steps.addView(text("Firebase Free Setup (One Time Only)", 18, TEXT, true));
+                  steps.addView(text(
+                          "1. Open firebase.google.com in a browser and sign in with your Google account.\n" +
+                          "2. Tap \"Create a project\", name it Unilever POD, and create the project.\n" +
+                          "3. In the left menu, open Build > Realtime Database > Create Database.\n" +
+                          "4. Select a location and create the database in \"Start in test mode\".\n" +
+                          "5. Copy the URL shown at the top (https://...firebasedatabase.app), paste it in this app and save.\n" +
+                          "6. Enter the same URL and Family Code on every family member phone. Each person enters their own name.\n\n" +
+                          "Important: Test mode expires after 30 days. After that, extend the time in Firebase under Realtime Database > Rules, otherwise sync will stop. Never share the Family Code with outsiders — anyone with the URL and code can view the list.", 14, MUTED, false));
+                  content.addView(steps);
+
+                  LinearLayout share = card();
+                  share.addView(text("Invite Family Members", 18, TEXT, true));
+                  share.addView(text("Send the APK file to family members on WhatsApp, then send these details so they can enter them on their phones. Share only with family.", 14, MUTED, false));
+                  Button invite = button("Send Family Details on WhatsApp", GREEN);
+                  invite.setOnClickListener(v -> {
+                      String msg = "Please install the Unilever Monthly POD app. Open the Family tab and enter:\n"
+                              + "Firebase URL: " + prefs.getString("firebase_url", "(not set yet)") + "\n"
+                              + "Family Code: " + prefs.getString("family_code", "(not set yet)") + "\n"
+                              + "Enter your own name. Then add the items you need in the List tab and they will appear for me as well.";
+                      Intent intent = new Intent(Intent.ACTION_SEND);
+                      intent.setType("text/plain");
+                      intent.putExtra(Intent.EXTRA_TEXT, msg);
+                      intent.setPackage("com.whatsapp");
+                      try { startActivity(intent); }
+                      catch (Exception e) {
+                          intent.setPackage(null);
+                          startActivity(Intent.createChooser(intent, "Send"));
+                      }
+                  });
+                  share.addView(invite);
+                  content.addView(share);
+
+                  LinearLayout backup = card();
+                  backup.addView(text("Backup (Without Internet)", 18, TEXT, true));
+                  backup.addView(text("Copy the backup code and send it on WhatsApp. The other person can paste the code here and tap Import to receive the list.", 14, MUTED, false));
+                  Button exportBtn = button("Copy Backup Code", TEAL);
+                  exportBtn.setOnClickListener(v -> {
+                      ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                      try {
+                          JSONObject backupObject = new JSONObject();
+                          backupObject.put("items", new JSONArray(prefs.getString("items_json", "[]")));
+                          backupObject.put("members", new JSONArray(prefs.getString("members_json", "[]")));
+                          backupObject.put("custom", new JSONArray(prefs.getString("custom_json", "[]")));
+                          cm.setPrimaryClip(ClipData.newPlainText("pod-backup", backupObject.toString()));
+                      } catch (Exception ignored) { }
+                      Toast.makeText(this, "Backup code copied", Toast.LENGTH_LONG).show();
+                  });
+                  backup.addView(exportBtn);
+                  final EditText importBox = input("Paste backup code here", "");
+                  backup.addView(importBox);
+                  Button importBtn = button("Import Backup", BLUE);
+                  importBtn.setOnClickListener(v -> {
+                      try {
+                          String raw = importBox.getText().toString().trim();
+                          int n = 0;
+                          if (raw.startsWith("{")) {
+                              JSONObject backupObject = new JSONObject(raw);
+                              String[][] sections = {{"items", "items_json"}, {"members", "members_json"}, {"custom", "custom_json"}};
+                              for (String[] section : sections) {
+                                  JSONArray arr = backupObject.optJSONArray(section[0]);
+                                  if (arr == null) continue;
+                                  for (int i = 0; i < arr.length(); i++) {
+                                      JSONObject o = arr.getJSONObject(i);
+                                      JSONObject local = null;
+                                      for (JSONObject lo : loadCollection(section[1])) {
+                                          if (lo.optString("id").equals(o.optString("id"))) { local = lo; break; }
+                                      }
+                                      if (local == null || o.optLong("updated") > local.optLong("updated")) {
+                                          upsertCollection(section[1], o);
+                                          n++;
+                                      }
+                                  }
+                              }
+                          } else {
+                              JSONArray arr = new JSONArray(raw);
+                              for (int i = 0; i < arr.length(); i++) {
+                                  JSONObject o = arr.getJSONObject(i);
+                                  JSONObject local = findItem(o.optString("id"));
+                                  if (local == null || o.optLong("updated") > local.optLong("updated")) {
+                                      upsert(o);
+                                      n++;
+                                  }
+                              }
+                          }
+                          Toast.makeText(this, n + " records imported", Toast.LENGTH_LONG).show();
+                          showList();
+                      } catch (Exception e) {
+                          Toast.makeText(this, "Invalid backup code", Toast.LENGTH_LONG).show();
+                      }
+                  });
+                  backup.addView(importBtn);
+                  content.addView(backup);
+
+                  LinearLayout display = card();
+                  display.addView(text("Display Settings", 18, TEXT, true));
+                  boolean large = prefs.getBoolean("font_large", false);
+                  display.addView(text("Text Size: " + (large ? "Large" : "Normal"), 15, MUTED, false));
+                  Button fontBtn = button(large ? "Use Normal Text Size" : "Use Large Text Size", TEAL);
+                  fontBtn.setOnClickListener(v -> {
+                      prefs.edit().putBoolean("font_large", !large).apply();
+                      showFamily();
+                  });
+                  display.addView(fontBtn);
+                  content.addView(display);
+
+                  LinearLayout about = card();
+                  about.addView(text("About This App", 18, TEXT, true));
+                  about.addView(text("Unilever Monthly POD\nVersion: 1.2.0\nValid until: " + VALID_TILL + "\nDev by Sheraz Khan\n\nFor personal family use only. This is not an official Unilever company app.", 14, MUTED, false));
+                  content.addView(about);
+              }
+
+              // ---------- sync (Firebase Realtime Database REST) ----------
+              private void syncCollection(String base, String code, String remoteName, String prefKey) throws Exception {
+                  String path = base + "/unilever_pod/" + URLEncoder.encode(code, "UTF-8") + "/" + remoteName + ".json";
+                  String remoteText = http("GET", path, null);
+                  List<JSONObject> merged = loadCollection(prefKey);
+                  if (remoteText != null && !remoteText.trim().equals("null") && !remoteText.trim().isEmpty()) {
+                      JSONObject remote = new JSONObject(remoteText);
+                      Iterator<String> keys = remote.keys();
+                      while (keys.hasNext()) {
+                          JSONObject ro = remote.getJSONObject(keys.next());
+                          JSONObject local = null;
+                          for (JSONObject lo : merged) {
+                              if (lo.optString("id").equals(ro.optString("id"))) { local = lo; break; }
+                          }
+                          if (local == null) merged.add(ro);
+                          else if (ro.optLong("updated") > local.optLong("updated")) {
+                              merged.remove(local);
+                              merged.add(ro);
+                          }
+                      }
+                  }
+                  saveCollection(prefKey, merged);
+                  JSONObject upload = new JSONObject();
+                  for (JSONObject o : merged) upload.put(o.optString("id"), o);
+                  http("PUT", path, upload.toString());
+              }
+
+              private void syncNow(final boolean tellUser, final boolean refreshUi, final boolean notifyIfChanged) {
+                  if (syncing || !isSyncConfigured()) return;
+                  syncing = true;
+                  if (syncStatus != null) syncStatus.setText("Syncing...");
+                  final String base = prefs.getString("firebase_url", "").trim();
+                  final String code = prefs.getString("family_code", "").trim();
+                  final String beforeSignature = prefs.getString("items_json", "")
+                          + prefs.getString("members_json", "") + prefs.getString("custom_json", "");
+                  new Thread(new Runnable() {
+                      @Override public void run() {
+                          String message;
+                          boolean ok = false;
+                          boolean changed = false;
+                          try {
+                              ensureMembers();
+                              syncCollection(base, code, "items", "items_json");
+                              syncCollection(base, code, "members", "members_json");
+                              syncCollection(base, code, "custom_items", "custom_json");
+                              String afterSignature = prefs.getString("items_json", "")
+                                      + prefs.getString("members_json", "") + prefs.getString("custom_json", "");
+                              changed = !beforeSignature.equals(afterSignature);
+                              ok = true;
+                              message = "Sync completed — all family data is updated.";
+                              prefs.edit().putLong("last_sync", System.currentTimeMillis()).apply();
+                          } catch (Exception e) {
+                              message = "Sync failed. Please check your internet, URL and Family Code.";
+                          }
+                          final String finalMessage = message;
+                          final boolean finalOk = ok;
+                          final boolean finalChanged = changed;
+                          runOnUiThread(new Runnable() {
+                              @Override public void run() {
+                                  syncing = false;
+                                  if (syncStatus != null) syncStatus.setText(finalMessage);
+                                  if (tellUser) {
+                                      Toast.makeText(MainActivity.this, finalMessage, Toast.LENGTH_LONG).show();
+                                  } else if (notifyIfChanged && finalOk && finalChanged) {
+                                      Toast.makeText(MainActivity.this,
+                                              "New family data received. Tap Refresh Family List to view it.",
+                                              Toast.LENGTH_LONG).show();
+                                  }
+                                  if (finalOk && refreshUi && tab.equals("List")) showList();
+                                  if (finalOk && refreshUi && tab.equals("Family") && tellUser) showFamily();
+                              }
+                          });
+                      }
+                  }).start();
+              }
+
+              private String http(String method, String urlText, String body) throws Exception {
+                  HttpURLConnection conn = (HttpURLConnection) new URL(urlText).openConnection();
+                  conn.setRequestMethod(method);
+                  conn.setConnectTimeout(15000);
+                  conn.setReadTimeout(15000);
+                  conn.setRequestProperty("Content-Type", "application/json");
+                  if (body != null) {
+                      conn.setDoOutput(true);
+                      OutputStream os = conn.getOutputStream();
+                      os.write(body.getBytes(StandardCharsets.UTF_8));
+                      os.close();
+                  }
+                  int code = conn.getResponseCode();
+                  BufferedReader br = new BufferedReader(new InputStreamReader(
+                          code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream(), StandardCharsets.UTF_8));
+                  StringBuilder sb = new StringBuilder();
+                  String line;
+                  while ((line = br.readLine()) != null) sb.append(line);
+                  br.close();
+                  if (code < 200 || code >= 300) throw new Exception("HTTP " + code + ": " + sb.toString());
+                  return sb.toString();
+              }
+
+              // ---------- reminder ----------
+              private void scheduleReminder() {
+                  try {
+                      Calendar when = nextPod();
+                      when.add(Calendar.DAY_OF_MONTH, -2);
+                      when.set(Calendar.HOUR_OF_DAY, 9);
+                      when.set(Calendar.MINUTE, 0);
+                      when.set(Calendar.SECOND, 0);
+                      if (when.before(Calendar.getInstance())) {
+                          when = nextPod();
+                          when.set(Calendar.HOUR_OF_DAY, 8);
+                          if (when.before(Calendar.getInstance())) when.add(Calendar.MONTH, 1);
+                      }
+                      Intent intent = new Intent(this, ReminderReceiver.class);
+                      PendingIntent pi = PendingIntent.getBroadcast(this, 42, intent,
+                              PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                      AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                      if (am != null) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when.getTimeInMillis(), pi);
+                  } catch (Exception ignored) { }
+              }
+          }
+          POD_EOF
+
+          cat > app/src/main/java/com/sheraz/unileverpod/SplashActivity.java <<'POD_EOF'
+          package com.sheraz.unileverpod;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.Gravity;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          public class SplashActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setGravity(Gravity.CENTER);
+                  root.setBackgroundColor(Color.rgb(0, 71, 171));
+                  int pad = Math.round(32 * getResources().getDisplayMetrics().density);
+                  root.setPadding(pad, pad, pad, pad);
+
+                  ImageView logo = new ImageView(this);
+                  logo.setImageResource(R.drawable.logo);
+                  int size = Math.round(150 * getResources().getDisplayMetrics().density);
+                  root.addView(logo, new LinearLayout.LayoutParams(size, size));
+
+                  root.addView(label("Unilever Monthly POD", 30, Color.WHITE, true));
+                  root.addView(label("Monthly Family Shopping List", 17, Color.rgb(219, 234, 254), false));
+                  root.addView(label("Valid until 31 December 2035", 15, Color.rgb(191, 219, 254), false));
+                  root.addView(label("Dev by Sheraz Khan", 17, Color.rgb(153, 246, 228), true));
+
+                  setContentView(root);
+
+                  new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                      startActivity(new Intent(this, MainActivity.class));
+                      finish();
+                  }, 1400);
+              }
+
+              private TextView label(String text, int size, int color, boolean bold) {
+                  TextView t = new TextView(this);
+                  t.setText(text);
+                  t.setTextSize(size);
+                  t.setTextColor(color);
+                  t.setGravity(Gravity.CENTER);
+                  t.setPadding(0, 14, 0, 0);
+                  if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+                  return t;
+              }
+          }
+          POD_EOF
+
+          cat > app/src/main/java/com/sheraz/unileverpod/ReminderReceiver.java <<'POD_EOF'
+          package com.sheraz.unileverpod;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class ReminderReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm == null) return;
+                  String channelId = "pod_reminder";
+                  NotificationChannel channel = new NotificationChannel(
+                          channelId, "POD Reminder", NotificationManager.IMPORTANCE_HIGH);
+                  nm.createNotificationChannel(channel);
+
+                  Intent open = new Intent(context, MainActivity.class);
+                  open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  PendingIntent pi = PendingIntent.getActivity(context, 1, open,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+                  Notification notification = new Notification.Builder(context, channelId)
+                          .setSmallIcon(android.R.drawable.ic_dialog_info)
+                          .setContentTitle("Unilever Monthly POD")
+                          .setContentText("Your POD visit is near. Please check the family shopping list.")
+                          .setContentIntent(pi)
+                          .setAutoCancel(true)
+                          .build();
+                  nm.notify(1001, notification);
+              }
+          }
+          POD_EOF
+
+          cat > app/src/main/res/drawable/logo.xml <<'POD_EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#0047AB"
+                  android:pathData="M0,0h108v108h-108z" />
+              <path
+                  android:fillColor="#0077C8"
+                  android:pathData="M0,72c18,-10 36,-14 54,-8s36,4 54,-6v50h-108z" />
+              <path
+                  android:fillColor="#00BFA6"
+                  android:pathData="M0,88c20,-10 40,-12 60,-6s34,4 48,-4v30h-108z" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M28,18v40c0,17 11,28 26,28s26,-11 26,-28v-40h-14v40c0,8 -5,14 -12,14s-12,-6 -12,-14v-40z" />
+              <path
+                  android:fillColor="#7DF9E8"
+                  android:pathData="M82,14c6,1 10,5 11,11 -6,-1 -10,-5 -11,-11z" />
+          </vector>
+          POD_EOF
+
+          cat > app/src/main/res/values/strings.xml <<'POD_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Unilever Monthly POD</string>
+          </resources>
+          POD_EOF
+
+          cat > app/src/main/res/values/themes.xml <<'POD_EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+                  <item name="android:statusBarColor">#005EB8</item>
+                  <item name="android:navigationBarColor">#FFFFFF</item>
+                  <item name="android:windowLightStatusBar">false</item>
+              </style>
+          </resources>
+          POD_EOF
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -e
+          gradle assembleDebug --stacktrace
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AutoFlow-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: Unilever-Monthly-POD-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
