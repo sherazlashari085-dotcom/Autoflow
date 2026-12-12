@@ -82,11 +82,11 @@ jobs:
               }
 
               defaultConfig {
-                  applicationId = "com.example.autoclicker"
+                  applicationId = "com.autopluse.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 77
-                  versionName = "3.74"
+                  versionCode = 79
+                  versionName = "4.0"
               }
 
               compileOptions {
@@ -106,6 +106,7 @@ jobs:
           <uses-permission android:name="android.permission.INTERNET" />
           <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
           <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+          <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
           <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
               <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
               <queries>
@@ -121,7 +122,7 @@ jobs:
                   android:allowBackup="false"
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher"
-                  android:label="AutoPulse"
+                  android:label="AutoPluse"
                   android:theme="@android:style/Theme.Material.Light">
 
                   <activity
@@ -137,7 +138,7 @@ jobs:
                   <service
                       android:name=".AutoClickService"
                       android:exported="true"
-                      android:label="AutoPulse"
+                      android:label="AutoPluse"
                       android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
                       <intent-filter>
                           <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -146,6 +147,13 @@ jobs:
                           android:name="android.accessibilityservice"
                           android:resource="@xml/accessibility_service_config" />
                   </service>
+                  <receiver
+                      android:name=".SubscriptionReceiver"
+                      android:exported="false">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      </intent-filter>
+                  </receiver>
               </application>
           </manifest>
           EOF
@@ -649,526 +657,6 @@ jobs:
           base64 -d app/src/main/res/drawable-nodpi/app_logo.b64 > app/src/main/res/drawable-nodpi/app_logo.png
           rm app/src/main/res/drawable-nodpi/app_logo.b64
 
-          cat > app/src/main/res/drawable-nodpi/follow_man.b64 << 'EOF'
-          iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAMAAABrrFhUAAADAFBMVEULGDP9/P0VJkYUITwIBwkr
-          RnDztpH8+/sVFBcsN1Luq4UoJywEDiexaFA1V4n3x6bOh2nppHvmmnMbOWUaMloiPGbZlXG4dFnI
-          d1g2NDiVWUb3wpxJRk5EZpk8YpcqGBNPVmsiLEi1eGVPODA6QleMSjN1RTVTdqipWkXHe2VqOShD
-          TGaSUztMJhmWZFNIbKIzUXzQgltqZ3GsVzrIaU0LHkHLmIq2hnPRpZHmi2pvd4o1IhtwVk5YU1rn
-          6OlPLSLSt6vT1dpph7YhHiKQmKclDATGyc61usMdQG+sSTNDPEOLiJR6g5WSdm2MptDwvaPy5div
-          s7qkqLJaY3hpKRF4l8S2mIrNq6RGGg360raco69lXGPt18csToBrS0Ta3eF3c3qMa2fneE9jbIK7
-          wspcgrduMhmvbGHIZTbZxLjphVZCXIqOkpze4eRTQjuJOhaLOinGjoLIVzWti4W7pJbTcjTWs5zv
-          noF0YVmVRR2FfIeEnce1YTfle2N7UDuCTUGZs9moOyS2kX1ZcpprLSJukb6ZclyYgHVmfaekRxTd
-          oXukNhjDOxzVSiXIXkTiWTHoaUPpej1FDQlcMh1kHBeSLxOBLiGxT0C7VR+gl6GlveHnYDnhgj7i
-          zsL/1JYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAABUqxgcAAABAHRSTlP/AP//////////////////////////////////////////
-          ////////////////////////////////////////////////////////////////////////////
-          ////////////////////////////////////////////////////////////////////////////
-          //////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN3h45AAA
-          N9lJREFUeNrNnQdjG8e1qOftLkAsFiABEETTUugQK0SCIkGxiKLZIlK0rBJ1q7l3x7GdXm6Sm9xe
-          Xu+/9Z1zZmZ3Flh00HljSwSreL45fcqy//DXGBO+46/yq7D/DwT/q4JgP7zoXxyf3Ds829p6735B
-          jvvvbd0+fHpy/MUPj4H9gLJ/cXzvbKsQME1NjqSJI5lM8nfNSqCwdfvp+y9/QArshxF+/+7ZewEu
-          uNl7BArvHd7d/2EgsIuX/vjpVqDYp+g4Zmb428LW4fGNC2fALlb6/cP3Aih7UREQNJ6rvlksFr2f
-          UigECMMiQLhYBuwCpX//dkFOfFLzjqLQh2KyqyoQhMLtkxsXx4BdnPQB4eWSLZL7DFCFrlaxuHVh
-          DNiFiH9M0rdPvBw6DMb/Ys5rTW81FscpzhCDC0HAxi/9F4eFDtKTrDR0ZTD6oKCg+1MIBNAWDvfH
-          z4CNW/yT9zDaJdtEZy3Dg8BVA92l4MMgMH41YGMV/8ZTUv3WmWc+Q+g/UwAw3culBUIggAwKhzfG
-          ioCNU/zDgNaP7O7800vmvGwRnzMoeoIjqsHZyzEiYGMTf/+22TL5Ous4/AG0SE+OEV+36IEZuL0/
-          NgRsXOJvaet9zT0pumMEjtp75Ne45F5bqFQcQxgnAjYW8b+43WL3XSZfASEAML3VB6pagD8N/wdT
-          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
-          AAAAAElFTkSuQmCC
-          EOF
-          base64 -d app/src/main/res/drawable-nodpi/follow_man.b64 > app/src/main/res/drawable-nodpi/follow_man.png
-          rm app/src/main/res/drawable-nodpi/follow_man.b64
-
-          cat > app/src/main/res/drawable-nodpi/unfollow_man.b64 << 'EOF'
-          iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAMAAABrrFhUAAADAFBMVEUQGj3+/v7ytpD9/fz3x6fr
-          q4WyZ0wqWZARG0HqpXrYlnHNiWj4wpy4c1XmmW8aRHkUOWrIeFY4aKMCDDAOJk4wYZwcTIStVzcK
-          BgnVppP12ceXVDevW0T507aNSSzWtq0oSHXPg1zMmodWJxJNdapuNhiVWEP45dTGaku3emfs6egi
-          ToQwNlLpuqatSTBKGga3hHBCbabSraMlKkdLZpNsOSbHemN4RC5QVm5siLITMlzLyMxqKRA0FQvZ
-          w7jki2UuCgGPiJKsp67S1dqxl4+RmKlqZ3dxdoqWZFDdoHu0Yzfpy8RNRleLOBYqJjSLRRiVdmyO
-          qM3mhVlHTGSuucoeUIlbgbPLZjlFXIjX3OElPGdyVFB2kreSOSNSMytQKiSuOyQ7Qls0UXrIWTNX
-          dJt4l8SToraNaWesNhu5opmws7zJdzlpSU3d4eYVEhdIOkm5xdJcYneastVnXGt6gZOti4MaITqH
-          e4SSkZpje6ZcMBvas5nmek/OSSe8gl16YllobYGag3mlLRWsVhniYjp6cn2sbWMiHSZEDgBxHRGC
-          m8TlllfinIM4Ixh5QB6rRBqmm6KmveDFORzGjIPysH8NL2A0MD1ZQTd5UD5qjsGCLRqLTUOCXGGa
-          YD+Vclu9kn3AXkHMvMDkaUPjrqFcUFliLyR/oM2BLCCeUR2Aja2Ys+C8cDbLPSHNQR7QgT/Tk1vh
-          3+D/8d4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAADFkiR2AAABAHRSTlP/AP//////////////////////////////////////////
-          ////////////////////////////////////////////////////////////////////////////
-          ////////////////////////////////////////////////////////////////////////////
-          ////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-          AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+aUUNwAA
-          MP1JREFUeNrVnYdDG0m27muFcitaAiEJFAABQgIBEkEkm2CMbTBgGIONwziPPfbYY48nz+zOzuZ4
-          d/fm+254976c33/4zqmq7q6WWqFbjb2vxjaZ0ferc06dqjpVTX7wLlqXbnsnL4X8GQh/pyDIn5X0
-          d4CBvDvtY2PPr69Du359bOzdUSBvWfzY+uHa6oWP57eLxXLUTViLRsvFu/MfX1h9dLg+9pYhkLem
-          fmxx7ZP5YpmQCDZS39iny8X5C48Wx94aA/I21I8tnt+8Wyb6uuXmJm5oDASJFjc/11L4/wuAKP7w
-          k3nUjhLdpP0GP1E++ORw7LQZkFNVv/75fJn2uyHtzCCYMUTnVxdPlQE5PfmLF4qkqdG3RQF+Q/HC
-          y9NDQE5TPTp2xw1+BTJYPCUG5DTkr6/etUi94g3AYHX9NBAQ6+WvzVupXnAGMr9mPQJisfz1TyDq
-          mYh5bflCJFL8ZN1iBMRS+Yub0E+nIV4wg81FSxEQC+Ufzp+qfNkMyPyhhQiIZfKfHnQ45hlAcPDU
-          MgTEIv2Hb0m+PDIqCN4xANn3wfjdbjd5ewgikYNFSxAQC+SvQ+h7i+IVK/h43QIEpHP9q6cf+hrM
-          l8iFsY4JkE7lrxXfkXwaDsuPOjUC0pn+9fl3Jp8jmF/vjADp1PrfoXwWDclqR0ZAOun+A7Pdbym1
-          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
-          Uv4fgpDwODP6kRsAAAAASUVORK5CYII=
-          EOF
-          base64 -d app/src/main/res/drawable-nodpi/unfollow_man.b64 > app/src/main/res/drawable-nodpi/unfollow_man.png
-          rm app/src/main/res/drawable-nodpi/unfollow_man.b64
           cat > app/src/main/java/com/example/autoclicker/Theme.kt << 'EOF'
           package com.example.autoclicker
 
@@ -1266,6 +754,15 @@ jobs:
           import android.content.IntentFilter
           import android.content.SharedPreferences
           import android.content.res.ColorStateList
+          import android.animation.ValueAnimator
+          import android.graphics.LinearGradient
+          import android.graphics.Path
+          import android.graphics.RadialGradient
+          import android.graphics.Shader
+          import android.graphics.SweepGradient
+          import android.graphics.drawable.LayerDrawable
+          import android.view.animation.LinearInterpolator
+          import android.view.animation.OvershootInterpolator
           import android.graphics.Canvas
           import android.graphics.Color
           import android.graphics.Paint
@@ -1297,7 +794,7 @@ jobs:
           import java.util.Calendar
           import java.util.Locale
 
-          // AutoPulse - interface AutoFlow style: splash, 5 bottom tabs
+          // AutoPluse - interface AutoFlow style: splash, 5 bottom tabs
           // (Home / Status / Membership / Settings) aur andar ke screens. Automation Home par hi hai.
           // Working (license, trial, engine, plans, update) bilkul pehle wali hai.
           class MainActivity : Activity() {
@@ -1385,6 +882,7 @@ jobs:
 
               override fun onResume() {
                   super.onResume()
+                  subOnResume()
                   // Sirf woh screens refresh karo jin ki halat bahir se badal sakti hai;
                   // Home/task par full render se glitch aata tha, wahan live updater kaafi hai
                   if (splashDone && screen in listOf("permissions", "membership", "license", "status")) render()
@@ -1785,7 +1283,7 @@ jobs:
                       return
                   }
                   if (!Access.canRun(this)) {
-                      toast("Your 500 free trial actions are finished. Activate a license to continue.")
+                      toast(accessBlockedMessage())
                       nav("membership")
                       return
                   }
@@ -1870,7 +1368,7 @@ jobs:
                   var msg = ""
                   if (ref.isNotEmpty()) msg += "Reference: " + ref + "\n"
                   msg += if (plan.startsWith("Hello")) plan + "\n"
-                  else "Hello! I want to subscribe to AutoPulse.\nPlan: " + plan + "\n"
+                  else "Hello! I want to subscribe to AutoPluse.\nPlan: " + plan + "\n"
                   msg += "My Device ID: " + License.deviceId(this) + "\n"
                   if (paid) msg += "I have made the payment and attached the screenshot in this chat.\n"
                   if (!plan.startsWith("Hello")) msg += "Please send me the license key."
@@ -1907,7 +1405,7 @@ jobs:
                   when (screen) {
                       "home" -> homeScreen(root)
                       "status" -> statusScreen(root)
-                      "membership" -> membershipScreen(root)
+                      "membership" -> if (Config.apiReady()) premiumScreen(root) else membershipScreen(root)
                       "settings" -> settingsScreen(root)
                       "follow" -> taskScreen(root, true)
                       "unfollow" -> taskScreen(root, false)
@@ -1920,7 +1418,7 @@ jobs:
                       "terms" -> legalScreen(root, false)
                       else -> homeScreen(root)
                   }
-                  if (screen in listOf("home", "status", "membership", "settings")) {
+                  if (screen in listOf("status", "membership", "settings")) {
                       shell.addView(bottomNav())
                   }
                   setContentView(shell)
@@ -1943,7 +1441,8 @@ jobs:
               private fun maybeExpiredPopup() {
                   if (popupShown || !splashDone) return
                   if (isBlocked()) return
-                  if (License.isValid(this)) return
+                  if (Access.allowed(this)) return
+                  if (Config.apiReady() && Subscription.phase(this) != "expired") return
                   if (Access.trialRemaining(this) > 0) return
                   val now = System.currentTimeMillis()
                   if (now - prefs.getLong("expiredPopupAt", 0L) < 12L * 60 * 60 * 1000) return
@@ -1953,11 +1452,11 @@ jobs:
                   AlertDialog.Builder(this)
                       .setTitle(if (hadKey) "License Expired" else "Trial Finished")
                       .setMessage(
-                          if (hadKey) "Your license has expired. Activate a new license key or buy a plan to continue using AutoPulse."
-                          else "Your 500 free trial actions are finished. Activate a license key or buy a plan to continue using AutoPulse."
+                          if (hadKey) "Your license has expired. Activate a new license key or buy a plan to continue using AutoPluse."
+                          else if (Config.apiReady()) "Your free trial or subscription has ended. Choose a plan to continue using AutoPluse. Your settings and click configurations are saved." else "Your 500 free trial actions are finished. Activate a license key or buy a plan to continue using AutoPluse."
                       )
                       .setPositiveButton("Activate") { _, _ -> nav("license") }
-                      .setNeutralButton("Buy on WhatsApp") { _, _ -> nav("membership") }
+                      .setNeutralButton(if (Config.apiReady()) "View Plans" else "Buy on WhatsApp") { _, _ -> nav("membership") }
                       .setNegativeButton("Later", null)
                       .show()
               }
@@ -2003,10 +1502,10 @@ jobs:
                   bar.setBackgroundColor(cBg2)
                   bar.setPadding(dp(4), dp(6), dp(4), dp(8))
                   val tabs = listOf(
-                      Triple("home", "⌂", "Home"),
-                      Triple("status", "▦", "Status"),
-                      Triple("membership", "♛", "Membership"),
-                      Triple("settings", "⚙", "Settings")
+                      Triple("home", "home", "Home"),
+                      Triple("status", "stats", "Status"),
+                      Triple("membership", "crown", "Membership"),
+                      Triple("settings", "settings", "Settings")
                   )
                   for ((route, icon, label) in tabs) {
                       val sel = screen == route
@@ -2014,10 +1513,9 @@ jobs:
                       item.gravity = Gravity.CENTER_HORIZONTAL
                       item.setPadding(dp(2), dp(6), dp(2), dp(6))
                       if (sel) item.background = shape(cCard, 14, 0)
-                      val ic = tv(icon, 19f, if (sel) cCyan else cMuted, true)
-                      ic.gravity = Gravity.CENTER
-                      item.addView(ic)
-                      val lb = tv(label, 11f, if (sel) cCyan else cMuted, sel)
+                      val navCol = if (sel) cAccent else cMuted
+                      item.addView(IconView(icon, navCol, navCol), LinearLayout.LayoutParams(dp(24), dp(24)))
+                      val lb = tv(label, 11f, if (sel) cAccent else cMuted, sel)
                       lb.gravity = Gravity.CENTER
                       item.addView(lb)
                       item.setOnClickListener { if (screen != route) nav(route) }
@@ -2054,7 +1552,7 @@ jobs:
               // "Auto" in text colour + "Pulse" in theme highlight colour
               private fun wordmark(size: Float): TextView {
                   val t = TextView(this)
-                  val sp = android.text.SpannableString("AutoPulse")
+                  val sp = android.text.SpannableString("AutoPluse")
                   sp.setSpan(android.text.style.ForegroundColorSpan(cText), 0, 4, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                   sp.setSpan(android.text.style.ForegroundColorSpan(cCyan), 4, 9, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                   t.text = sp
@@ -2190,6 +1688,8 @@ jobs:
               }
 
               private fun memberLine(): String {
+                  val subLine = Subscription.memberLine(this)
+                  if (subLine != null && !isBlocked() && !License.current(this).ok) return subLine
                   if (isBlocked()) return "License Deactivated"
                   val lic = License.current(this)
                   return when {
@@ -2204,90 +1704,454 @@ jobs:
               }
 
               // ---------- HOME ----------
+
+              // =====================================================================
+              // AutoPluse v4 redesign: vector icons, glowing Play orb, new dashboard
+              // =====================================================================
+
+              private var homeSettingsOpen = false
+
+              private fun withA(c: Int, a: Int): Int = (a shl 24) or (c and 0x00FFFFFF)
+
+              // Metallic border: gradient outer layer + solid inner fill
+              private fun metalBg(radiusDp: Int, bright: Boolean): android.graphics.drawable.Drawable {
+                  val outer = GradientDrawable(
+                      GradientDrawable.Orientation.TL_BR,
+                      if (bright) intArrayOf(cCyan, cPurple, cCyan, cAccent) else intArrayOf(cBorder, cAccentDim, cBorder)
+                  )
+                  outer.cornerRadius = dp(radiusDp).toFloat()
+                  val inner = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(cBg2, cCard))
+                  inner.cornerRadius = dp(radiusDp - 1).toFloat()
+                  val ld = LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(outer, inner))
+                  val w = dp(if (bright) 2 else 1)
+                  ld.setLayerInset(1, w, w, w, w)
+                  return ld
+              }
+
+              // Professional vector icons, drawn on a 24x24 grid. main = outline colour, hi = accent (gold)
+              private inner class IconView(private val kind: String, private val main: Int, private val hi: Int) : View(this@MainActivity) {
+                  private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val path = Path()
+                  private val rf = RectF()
+
+                  init {
+                      p.style = Paint.Style.STROKE
+                      p.strokeCap = Paint.Cap.ROUND
+                      p.strokeJoin = Paint.Join.ROUND
+                      p.strokeWidth = 1.9f
+                  }
+
+                  private fun line(c: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, color: Int) {
+                      p.color = color
+                      c.drawLine(x1, y1, x2, y2, p)
+                  }
+
+                  private fun dot(c: Canvas, x: Float, y: Float, r: Float, color: Int) {
+                      p.style = Paint.Style.FILL
+                      p.color = color
+                      c.drawCircle(x, y, r, p)
+                      p.style = Paint.Style.STROKE
+                  }
+
+                  override fun onDraw(canvas: Canvas) {
+                      val s = Math.min(width, height).toFloat()
+                      if (s <= 0f) return
+                      canvas.save()
+                      canvas.translate((width - s) / 2f, (height - s) / 2f)
+                      canvas.scale(s / 24f, s / 24f)
+                      p.strokeWidth = 1.9f
+                      p.style = Paint.Style.STROKE
+                      when (kind) {
+                          "userplus", "userminus" -> {
+                              p.color = main
+                              canvas.drawCircle(9.5f, 7.6f, 3.7f, p)
+                              path.reset()
+                              path.moveTo(2.8f, 20.5f)
+                              path.cubicTo(2.8f, 16.6f, 5.8f, 14.2f, 9.5f, 14.2f)
+                              path.cubicTo(11.4f, 14.2f, 13.0f, 14.8f, 14.2f, 15.7f)
+                              canvas.drawPath(path, p)
+                              p.strokeWidth = 2.2f
+                              line(canvas, 15.4f, 9.6f, 21.6f, 9.6f, hi)
+                              if (kind == "userplus") line(canvas, 18.5f, 6.5f, 18.5f, 12.7f, hi)
+                          }
+                          "menu" -> {
+                              p.strokeWidth = 2.2f
+                              line(canvas, 4f, 7f, 20f, 7f, main)
+                              line(canvas, 4f, 12f, 15f, 12f, hi)
+                              line(canvas, 4f, 17f, 20f, 17f, main)
+                          }
+                          "crown" -> {
+                              path.reset()
+                              path.moveTo(3.5f, 17.5f)
+                              path.lineTo(2.6f, 7f)
+                              path.lineTo(8f, 11.5f)
+                              path.lineTo(12f, 5f)
+                              path.lineTo(16f, 11.5f)
+                              path.lineTo(21.4f, 7f)
+                              path.lineTo(20.5f, 17.5f)
+                              path.close()
+                              p.color = hi
+                              canvas.drawPath(path, p)
+                              line(canvas, 4.8f, 21f, 19.2f, 21f, hi)
+                              dot(canvas, 12f, 13.2f, 1.3f, hi)
+                          }
+                          "stats" -> {
+                              p.strokeWidth = 2.8f
+                              line(canvas, 6f, 20f, 6f, 13f, main)
+                              line(canvas, 12f, 20f, 12f, 5f, hi)
+                              line(canvas, 18f, 20f, 18f, 10f, main)
+                          }
+                          "home" -> {
+                              path.reset()
+                              path.moveTo(3.5f, 11f)
+                              path.lineTo(12f, 4f)
+                              path.lineTo(20.5f, 11f)
+                              p.color = main
+                              canvas.drawPath(path, p)
+                              path.reset()
+                              path.moveTo(6f, 9.6f)
+                              path.lineTo(6f, 20f)
+                              path.lineTo(18f, 20f)
+                              path.lineTo(18f, 9.6f)
+                              canvas.drawPath(path, p)
+                              line(canvas, 10f, 20f, 10f, 14.5f, hi)
+                              line(canvas, 14f, 20f, 14f, 14.5f, hi)
+                              line(canvas, 10f, 14.5f, 14f, 14.5f, hi)
+                          }
+                          "settings" -> {
+                              p.color = main
+                              canvas.drawCircle(12f, 12f, 6.2f, p)
+                              p.color = hi
+                              canvas.drawCircle(12f, 12f, 2.5f, p)
+                              p.strokeWidth = 2.4f
+                              for (i in 0 until 8) {
+                                  val a = i * Math.PI / 4.0
+                                  val ca = Math.cos(a).toFloat()
+                                  val sa = Math.sin(a).toFloat()
+                                  line(canvas, 12f + ca * 6.6f, 12f + sa * 6.6f, 12f + ca * 9.2f, 12f + sa * 9.2f, main)
+                              }
+                          }
+                          "theme" -> {
+                              p.color = main
+                              canvas.drawCircle(12f, 12f, 9f, p)
+                              dot(canvas, 8f, 10f, 1.5f, hi)
+                              dot(canvas, 12f, 7.2f, 1.5f, main)
+                              dot(canvas, 16f, 10f, 1.5f, hi)
+                              dot(canvas, 8.6f, 15.2f, 1.5f, main)
+                          }
+                          "more" -> {
+                              p.color = main
+                              rf.set(4f, 4f, 10.5f, 10.5f); canvas.drawRoundRect(rf, 2f, 2f, p)
+                              p.color = hi
+                              rf.set(13.5f, 4f, 20f, 10.5f); canvas.drawRoundRect(rf, 2f, 2f, p)
+                              p.color = main
+                              rf.set(4f, 13.5f, 10.5f, 20f); canvas.drawRoundRect(rf, 2f, 2f, p)
+                              rf.set(13.5f, 13.5f, 20f, 20f); canvas.drawRoundRect(rf, 2f, 2f, p)
+                          }
+                          "stop" -> {
+                              p.style = Paint.Style.FILL
+                              p.color = main
+                              rf.set(5.5f, 5.5f, 18.5f, 18.5f)
+                              canvas.drawRoundRect(rf, 3f, 3f, p)
+                          }
+                          "check" -> {
+                              p.strokeWidth = 3f
+                              p.color = main
+                              path.reset()
+                              path.moveTo(5.5f, 12.5f)
+                              path.lineTo(10f, 17f)
+                              path.lineTo(18.5f, 7.5f)
+                              canvas.drawPath(path, p)
+                          }
+                          "chev_down", "chev_up" -> {
+                              p.strokeWidth = 2.4f
+                              p.color = main
+                              path.reset()
+                              if (kind == "chev_down") {
+                                  path.moveTo(6f, 9f); path.lineTo(12f, 15f); path.lineTo(18f, 9f)
+                              } else {
+                                  path.moveTo(6f, 15f); path.lineTo(12f, 9f); path.lineTo(18f, 15f)
+                              }
+                              canvas.drawPath(path, p)
+                          }
+                      }
+                      canvas.restore()
+                  }
+              }
+
+              // Large circular Play / Pause button: golden glowing rings, black core, animated glow
+              private inner class PlayOrb : View(this@MainActivity) {
+                  var mode = 0
+                      set(v) { if (field != v) { field = v; invalidate() } }
+                  var active = false
+                      set(v) { if (field != v) { field = v; invalidate() } }
+                  private var phase = 0f
+                  private val glowP = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val ringP = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val thinP = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val innerP = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val innerRingP = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val haloP = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val arcP = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val iconP = Paint(Paint.ANTI_ALIAS_FLAG)
+                  private val tri = Path()
+                  private val rect = RectF()
+                  private val anim = ValueAnimator.ofFloat(0f, 1f)
+
+                  init {
+                      ringP.style = Paint.Style.STROKE
+                      thinP.style = Paint.Style.STROKE
+                      innerRingP.style = Paint.Style.STROKE
+                      arcP.style = Paint.Style.STROKE
+                      arcP.strokeCap = Paint.Cap.ROUND
+                      iconP.style = Paint.Style.FILL_AND_STROKE
+                      iconP.strokeJoin = Paint.Join.ROUND
+                      anim.duration = 3600L
+                      anim.repeatCount = ValueAnimator.INFINITE
+                      anim.interpolator = LinearInterpolator()
+                      anim.addUpdateListener {
+                          phase = it.animatedValue as Float
+                          invalidate()
+                      }
+                      isClickable = true
+                      contentDescription = "Play or pause automation"
+                  }
+
+                  override fun onAttachedToWindow() {
+                      super.onAttachedToWindow()
+                      if (!anim.isStarted) anim.start()
+                  }
+
+                  override fun onDetachedFromWindow() {
+                      anim.cancel()
+                      super.onDetachedFromWindow()
+                  }
+
+                  override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+                      super.onSizeChanged(w, h, ow, oh)
+                      val cx = w / 2f
+                      val cy = h / 2f
+                      val r = Math.min(w, h) / 2f
+                      val hi = cCyan
+                      val lo = cPurple
+                      val gold = cAccent
+                      glowP.shader = RadialGradient(
+                          cx, cy, r,
+                          intArrayOf(withA(gold, 0), withA(gold, 210), withA(gold, 0)),
+                          floatArrayOf(0.60f, 0.80f, 1f), Shader.TileMode.CLAMP
+                      )
+                      ringP.strokeWidth = r * 0.06f
+                      ringP.shader = SweepGradient(cx, cy, intArrayOf(hi, lo, hi, lo, hi), null)
+                      thinP.strokeWidth = r * 0.014f
+                      innerRingP.strokeWidth = r * 0.012f
+                      innerRingP.color = withA(hi, 150)
+                      arcP.strokeWidth = r * 0.04f
+                      innerP.shader = RadialGradient(
+                          cx, cy, r * 0.70f,
+                          intArrayOf(Color.parseColor("#1D1707"), Color.parseColor("#080703"), Color.parseColor("#000000")),
+                          floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP
+                      )
+                      haloP.shader = RadialGradient(
+                          cx, cy, r * 0.44f,
+                          intArrayOf(withA(hi, 130), withA(hi, 0)), null, Shader.TileMode.CLAMP
+                      )
+                      iconP.strokeWidth = r * 0.05f
+                      iconP.shader = LinearGradient(cx, cy - r * 0.3f, cx, cy + r * 0.3f, hi, lo, Shader.TileMode.CLAMP)
+                  }
+
+                  override fun onDraw(c: Canvas) {
+                      val w = width.toFloat()
+                      val h = height.toFloat()
+                      val cx = w / 2f
+                      val cy = h / 2f
+                      val r = Math.min(w, h) / 2f
+                      val speed = if (active) 2 else 1
+                      val pulse = (0.5 + 0.5 * Math.sin(phase.toDouble() * 2.0 * Math.PI * speed)).toFloat()
+
+                      // soft pulsing outer glow
+                      glowP.alpha = ((if (active) 150 else 110) + 105 * pulse).toInt().coerceIn(0, 255)
+                      c.drawCircle(cx, cy, r, glowP)
+
+                      // metallic gold ring (slow shimmer rotation)
+                      c.save()
+                      c.rotate(phase * 360f * speed, cx, cy)
+                      c.drawCircle(cx, cy, r * 0.76f, ringP)
+                      c.restore()
+
+                      // thin outer ring + orbiting light arc
+                      thinP.color = withA(cCyan, (70 + 120 * pulse).toInt().coerceIn(0, 255))
+                      c.drawCircle(cx, cy, r * 0.87f, thinP)
+                      rect.set(cx - r * 0.87f, cy - r * 0.87f, cx + r * 0.87f, cy + r * 0.87f)
+                      arcP.color = withA(cCyan, 235)
+                      c.drawArc(rect, phase * 360f * (if (active) 3f else 1f), 48f, false, arcP)
+
+                      // premium black core
+                      c.drawCircle(cx, cy, r * 0.69f, innerP)
+                      c.drawCircle(cx, cy, r * 0.69f, innerRingP)
+
+                      // glow behind the icon
+                      haloP.alpha = (150 + 105 * pulse).toInt().coerceIn(0, 255)
+                      c.drawCircle(cx, cy, r * 0.44f, haloP)
+
+                      val t = r * 0.27f
+                      if (mode == 0) {
+                          val sx = r * 0.035f
+                          tri.reset()
+                          tri.moveTo(cx - t * 0.72f + sx, cy - t)
+                          tri.lineTo(cx - t * 0.72f + sx, cy + t)
+                          tri.lineTo(cx + t * 1.05f + sx, cy)
+                          tri.close()
+                          c.drawPath(tri, iconP)
+                      } else {
+                          val bw = t * 0.62f
+                          val gap = t * 0.34f
+                          rect.set(cx - gap - bw, cy - t, cx - gap, cy + t)
+                          c.drawRoundRect(rect, bw * 0.3f, bw * 0.3f, iconP)
+                          rect.set(cx + gap, cy - t, cx + gap + bw, cy + t)
+                          c.drawRoundRect(rect, bw * 0.3f, bw * 0.3f, iconP)
+                      }
+                  }
+
+                  override fun onTouchEvent(e: MotionEvent): Boolean {
+                      when (e.actionMasked) {
+                          MotionEvent.ACTION_DOWN -> {
+                              animate().scaleX(0.92f).scaleY(0.92f).setDuration(90L).setInterpolator(LinearInterpolator()).start()
+                              return true
+                          }
+                          MotionEvent.ACTION_UP -> {
+                              animate().scaleX(1f).scaleY(1f).setDuration(260L).setInterpolator(OvershootInterpolator(2.4f)).start()
+                              val dx = e.x - width / 2f
+                              val dy = e.y - height / 2f
+                              val rad = Math.min(width, height) / 2f
+                              if (dx * dx + dy * dy <= rad * rad) performClick()
+                              return true
+                          }
+                          MotionEvent.ACTION_CANCEL -> {
+                              animate().scaleX(1f).scaleY(1f).setDuration(200L).setInterpolator(OvershootInterpolator(2.0f)).start()
+                              return true
+                          }
+                      }
+                      return true
+                  }
+
+                  override fun performClick(): Boolean {
+                      return super.performClick()
+                  }
+              }
+
+              // Follow / Unfollow card: circular icon disc + title + summary, metallic border
+              private fun modeCard(kind: String, title: String, sub: String, selected: Boolean, onClick: () -> Unit): FrameLayout {
+                  val wrap = FrameLayout(this)
+                  wrap.setPadding(dp(8), dp(14), dp(8), dp(12))
+                  val content = col()
+                  content.gravity = Gravity.CENTER_HORIZONTAL
+                  val disc = FrameLayout(this)
+                  val dg = GradientDrawable()
+                  dg.shape = GradientDrawable.OVAL
+                  dg.setColor(col("#0A0A0E"))
+                  dg.setStroke(dp(2), cAccent)
+                  disc.background = dg
+                  disc.addView(IconView(kind, Color.WHITE, cAccent), FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+                  content.addView(disc, LinearLayout.LayoutParams(dp(56), dp(56)))
+                  val t = tv(title, 13f, cText, true)
+                  t.gravity = Gravity.CENTER
+                  t.setPadding(0, dp(10), 0, 0)
+                  content.addView(t, LinearLayout.LayoutParams(MATCH, WRAP))
+                  val st = tv(sub, 11f, cMuted, false)
+                  st.gravity = Gravity.CENTER
+                  st.setPadding(0, dp(2), 0, 0)
+                  content.addView(st, LinearLayout.LayoutParams(MATCH, WRAP))
+                  wrap.addView(content, FrameLayout.LayoutParams(MATCH, WRAP))
+                  val chk = FrameLayout(this)
+                  val cg = GradientDrawable()
+                  cg.shape = GradientDrawable.OVAL
+                  cg.setColor(cAccent)
+                  chk.background = cg
+                  val onA = col(Theme.current().onAccent)
+                  chk.addView(IconView("check", onA, onA), FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
+                  val cp = FrameLayout.LayoutParams(dp(20), dp(20))
+                  cp.gravity = Gravity.TOP or Gravity.END
+                  cp.topMargin = -dp(8)
+                  cp.rightMargin = -dp(2)
+                  wrap.addView(chk, cp)
+                  wrap.tag = arrayOf(st, chk)
+                  setModeCardState(wrap, selected, sub)
+                  wrap.setOnClickListener { onClick() }
+                  return wrap
+              }
+
+              private fun setModeCardState(c: FrameLayout, selected: Boolean, sub: String) {
+                  c.background = metalBg(18, selected)
+                  val refs = c.tag as? Array<*> ?: return
+                  (refs[0] as? TextView)?.let { if (it.text.toString() != sub) it.text = sub }
+                  (refs[1] as? View)?.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+              }
+
+              private fun showMoreMenu() {
+                  val names = arrayOf<CharSequence>("Membership", "Permissions", "Support", "About")
+                  val routes = arrayOf("membership", "permissions", "support", "about")
+                  AlertDialog.Builder(this)
+                      .setTitle("More")
+                      .setItems(names) { _, which -> nav(routes[which]) }
+                      .show()
+              }
+
               private fun homeScreen(root: LinearLayout) {
+                  // ---- 1. Hamburger menu + premium crown ----
                   run {
                       val topBar = rowC()
-                      val menuBtn = tv("\u2630", 24f, cText, true)
-                      menuBtn.setPadding(dp(6), dp(4), dp(12), dp(4))
-                      menuBtn.setOnClickListener { nav("settings") }
-                      topBar.addView(menuBtn)
+                      val menuBox = FrameLayout(this)
+                      menuBox.contentDescription = "Menu"
+                      menuBox.addView(IconView("menu", cText, cAccent), FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+                      menuBox.setOnClickListener { nav("settings") }
+                      topBar.addView(menuBox, LinearLayout.LayoutParams(dp(46), dp(46)))
                       topBar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-                      val crown = tv("\uD83D\uDC51", 24f, cGold, true)
-                      crown.setPadding(dp(12), dp(2), dp(6), dp(4))
-                      crown.setOnClickListener { nav("membership") }
-                      topBar.addView(crown)
-                      root.addView(topBar, lp(MATCH, WRAP, 0f, 4))
+                      val crownBox = FrameLayout(this)
+                      crownBox.contentDescription = "Premium"
+                      crownBox.addView(IconView("crown", cGold, cGold), FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+                      crownBox.setOnClickListener { nav("membership") }
+                      topBar.addView(crownBox, LinearLayout.LayoutParams(dp(46), dp(46)))
+                      root.addView(topBar, lp(MATCH, WRAP, 0f, 0))
+                  }
 
+                  // ---- 2. Logo + app name ----
+                  run {
                       val brand = col()
                       brand.gravity = Gravity.CENTER_HORIZONTAL
-                      val brandLogo = logoView(104)
-                      (brandLogo.layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(8)
+                      val brandLogo = logoView(68)
+                      (brandLogo.layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(6)
                       brand.addView(brandLogo)
-                      val wm = wordmark(32f)
+                      val wm = wordmark(28f)
                       wm.gravity = Gravity.CENTER
                       brand.addView(wm, lp(MATCH, WRAP, 0f, 0))
-                      val tagline = tv("Tap Automatically", 14f, cMuted, false)
+                      val tagline = tv("Tap Automatically", 13f, cMuted, false)
                       tagline.gravity = Gravity.CENTER
                       brand.addView(tagline, lp(MATCH, WRAP, 0f, 0))
                       root.addView(brand, lp(MATCH, WRAP, 0f, 14))
-
-                      root.addView(themeChip(), lp(MATCH, WRAP, 0f, 14))
                   }
 
-                  // License deactivated ho to laal banner har waqt nazar aaye,
-                  // popup band karne ke baad bhi (v3.70 hard deactivation)
-                  if (isBlocked()) {
-                      val ban = card(cRed)
-                      ban.addView(tv("\u26D4 License Deactivated", 17f, cRed, true))
-                      val banSub = tv("Your license has been deactivated by the seller. Contact on WhatsApp: 03458017143", 13f, cText, false)
-                      banSub.setPadding(0, dp(4), 0, 0)
-                      ban.addView(banSub)
-                      ban.setOnClickListener {
-                          openWhatsApp("Hello, my AutoPulse license has been deactivated. Please help.")
+                      // License deactivated ho to laal banner har waqt nazar aaye,
+                      // popup band karne ke baad bhi (v3.70 hard deactivation)
+                      if (isBlocked()) {
+                          val ban = card(cRed)
+                          ban.addView(tv("\u26D4 License Deactivated", 17f, cRed, true))
+                          val banSub = tv("Your license has been deactivated by the seller. Contact on WhatsApp: 03458017143", 13f, cText, false)
+                          banSub.setPadding(0, dp(4), 0, 0)
+                          ban.addView(banSub)
+                          ban.setOnClickListener {
+                              openWhatsApp("Hello, my AutoPluse license has been deactivated. Please help.")
+                          }
+                          root.addView(ban, lp(MATCH, WRAP, 0f, 14))
                       }
-                      root.addView(ban, lp(MATCH, WRAP, 0f, 14))
-                  }
 
-                  // Seller card: logo + naam + member type / days left
-                  val seller = card()
-                  val sRow = rowC()
-                  sRow.addView(logoView(52), LinearLayout.LayoutParams(dp(52), dp(52)))
-                  val sCol = col()
-                  sCol.setPadding(dp(12), 0, 0, 0)
-                  sCol.addView(tv("Dev by Sheraz Lashari", 16f, cText, true))
-                  val lic0 = License.current(this)
-                  val memberTv = tv(memberLine(), 13f, if (isBlocked()) cRed else if (lic0.ok) cGreenBright else cCyan, false)
-                  memberTv.setPadding(0, dp(3), 0, 0)
-                  sCol.addView(memberTv)
-                  sRow.addView(sCol, LinearLayout.LayoutParams(0, WRAP, 1f))
-                  seller.addView(sRow)
-                  seller.setOnClickListener { nav("membership") }
-                  root.addView(seller, lp(MATCH, WRAP, 0f, 14))
 
-                  // Member line live refresh (daily record ab sirf Status tab par hai)
-                  var memberCacheAt = 0L
-                  var memberCacheLine = ""
-                  var memberCacheColor = cCyan
-                  liveUpdaters.add {
-                      // License check mein crypto hota hai - har second ki bajaye
-                      // 15 second cache; block ho jaye to foran refresh.
-                      val now = System.currentTimeMillis()
-                      if (now - memberCacheAt > 15000L || (isBlocked() && memberCacheLine != "License Deactivated")) {
-                          memberCacheAt = now
-                          memberCacheLine = memberLine()
-                          memberCacheColor = if (isBlocked()) cRed else if (License.current(this).ok) cGreenBright else cCyan
-                      }
-                      if (memberTv.text.toString() != memberCacheLine) memberTv.text = memberCacheLine
-                      memberTv.setTextColor(memberCacheColor)
-                  }
-
-                  // ---- HOME state: taps par full render NAHI, sirf views update (glitch fix) ----
+                  // ---- home state (taps update views only, no full render) ----
                   var curMode = prefs.getString("homeMode", null)
                       ?: if (prefs.getString("wf", "follow") == "unfollow") "unfollow" else "follow"
                   var curTarget = selectedTarget()
                   var cfgLineRef: TextView? = null
-                  var followCardRef: LinearLayout? = null
-                  var unfollowCardRef: LinearLayout? = null
+                  var followCardRef: FrameLayout? = null
+                  var unfollowCardRef: FrameLayout? = null
                   var limitLabelRef: TextView? = null
                   var limitRowRef: LinearLayout? = null
                   var ufNoteRef: TextView? = null
@@ -2300,11 +2164,11 @@ jobs:
                       val limKey = if (curMode == "unfollow") "unfollowMax" else "followMax"
                       val lim = prefs.getInt(limKey, 5000)
                       followCardRef?.let {
-                          setHubCardState(it, curMode == "follow",
+                          setModeCardState(it, curMode == "follow",
                               "max " + prefs.getInt("followMax", 5000) + " \u2022 " + pace() + "/min")
                       }
                       unfollowCardRef?.let {
-                          setHubCardState(it, curMode == "unfollow",
+                          setModeCardState(it, curMode == "unfollow",
                               "max " + prefs.getInt("unfollowMax", 5000) + " \u2022 " + ufLabelNow())
                       }
                       limitLabelRef?.text = if (curMode == "unfollow") "HOW MANY TO UNFOLLOW" else "HOW MANY TO FOLLOW"
@@ -2322,165 +2186,345 @@ jobs:
                           if (curMode == "unfollow") " \u2022 " + ufLabelNow() else ""
                   }
 
-                  // ---- TARGET APPLICATION: TikTok + clones, sab bahir hi select ----
+                  // ---- 3. Follow Automation + Unfollow Cleanup cards ----
+                  run {
+                      val cardsRow = LinearLayout(this)
+                      cardsRow.orientation = LinearLayout.HORIZONTAL
+                      val followCard = modeCard(
+                          "userplus", "Follow Automation",
+                          "max " + prefs.getInt("followMax", 5000) + " \u2022 " + pace() + "/min",
+                          curMode == "follow"
+                      ) {
+                          curMode = "follow"
+                          prefs.edit().putString("homeMode", "follow").putString("wf", "follow").apply()
+                          refreshHomeSummary()
+                      }
+                      followCardRef = followCard
+                      val unfollowCard = modeCard(
+                          "userminus", "Unfollow Cleanup",
+                          "max " + prefs.getInt("unfollowMax", 5000) + " \u2022 " + ufLabelNow(),
+                          curMode == "unfollow"
+                      ) {
+                          curMode = "unfollow"
+                          prefs.edit().putString("homeMode", "unfollow").putString("wf", "unfollow").apply()
+                          refreshHomeSummary()
+                      }
+                      unfollowCardRef = unfollowCard
+                      val pf = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                      pf.rightMargin = dp(6)
+                      val pu = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                      pu.leftMargin = dp(6)
+                      cardsRow.addView(followCard, pf)
+                      cardsRow.addView(unfollowCard, pu)
+                      root.addView(cardsRow, lp(MATCH, WRAP, 0f, 8))
+                  }
+
+                  // ---- 4. Large circular Play button, exactly centred ----
+                  val orb = PlayOrb()
+                  val stateTv = tv("", 13f, cMuted, true)
+                  val ctrlRow = rowC()
+                  run {
+                      val orbWrap = col()
+                      orbWrap.gravity = Gravity.CENTER_HORIZONTAL
+                      orbWrap.addView(orb, LinearLayout.LayoutParams(dp(210), dp(210)))
+                      stateTv.gravity = Gravity.CENTER
+                      stateTv.letterSpacing = 0.06f
+                      orbWrap.addView(stateTv, lp(MATCH, WRAP, 0f, 0))
+
+                      ctrlRow.gravity = Gravity.CENTER
+                      val stopPill = rowC()
+                      stopPill.setPadding(dp(16), dp(8), dp(16), dp(8))
+                      stopPill.background = shape(cCard, 20, cRed)
+                      stopPill.addView(IconView("stop", cRed, cRed), LinearLayout.LayoutParams(dp(14), dp(14)))
+                      val stopTv = tv("Stop", 13f, cText, true)
+                      stopTv.setPadding(dp(8), 0, 0, 0)
+                      stopPill.addView(stopTv)
+                      stopPill.setOnClickListener {
+                          AutoClickService.instance?.uiStop()
+                          toast("Stopped")
+                      }
+                      val openPill = rowC()
+                      openPill.setPadding(dp(16), dp(8), dp(16), dp(8))
+                      openPill.background = shape(cCard, 20, cAccent)
+                      val openTv = tv("Open TikTok", 13f, cText, true)
+                      openPill.addView(openTv)
+                      openPill.setOnClickListener { openApp(selectedTarget()) }
+                      val sp1 = LinearLayout.LayoutParams(WRAP, WRAP)
+                      sp1.rightMargin = dp(6)
+                      val sp2 = LinearLayout.LayoutParams(WRAP, WRAP)
+                      sp2.leftMargin = dp(6)
+                      ctrlRow.addView(stopPill, sp1)
+                      ctrlRow.addView(openPill, sp2)
+                      ctrlRow.visibility = View.INVISIBLE
+                      val cl = LinearLayout.LayoutParams(WRAP, WRAP)
+                      cl.topMargin = dp(6)
+                      orbWrap.addView(ctrlRow, cl)
+                      root.addView(orbWrap, lp(MATCH, WRAP, 0f, 10))
+                  }
+
+                  // ---- 5. Automation status + selected settings ----
+                  val statusCard = col()
+                  statusCard.setPadding(dp(14), dp(12), dp(14), dp(12))
+                  statusCard.background = metalBg(18, false)
+                  val statusDot = View(this)
+                  val statusText = tv("Ready", 15f, cText, true)
+                  val setHeader = rowC()
+                  val chevHolder = FrameLayout(this)
+                  chevHolder.addView(IconView(if (homeSettingsOpen) "chev_up" else "chev_down", cAccent, cAccent),
+                      FrameLayout.LayoutParams(MATCH, MATCH))
+                  run {
+                      statusDot.background = GradientDrawable().also {
+                          it.shape = GradientDrawable.OVAL
+                          it.setColor(cAccent)
+                      }
+                      setHeader.addView(statusDot, LinearLayout.LayoutParams(dp(10), dp(10)))
+                      statusText.setPadding(dp(10), 0, 0, 0)
+                      setHeader.addView(statusText, LinearLayout.LayoutParams(0, WRAP, 1f))
+                      val setLbl = tv("Settings", 12f, cAccent, true)
+                      setLbl.setPadding(0, 0, dp(2), 0)
+                      setHeader.addView(setLbl)
+                      setHeader.addView(chevHolder, LinearLayout.LayoutParams(dp(22), dp(22)))
+                      statusCard.addView(setHeader)
+                  }
+                  val cfgLine = tv("", 13f, cMuted, true)
+                  cfgLineRef = cfgLine
+                  cfgLine.setPadding(0, dp(6), 0, 0)
+                  statusCard.addView(cfgLine)
+                  val lic0 = License.current(this)
+                  val memberTv = tv(memberLine(), 12f, if (isBlocked()) cRed else if (lic0.ok) cGreenBright else cCyan, false)
+                  memberTv.setPadding(0, dp(3), 0, 0)
+                  memberTv.setOnClickListener { nav("membership") }
+                  statusCard.addView(memberTv)
+
+                      // Member line live refresh (daily record ab sirf Status tab par hai)
+                      var memberCacheAt = 0L
+                      var memberCacheLine = ""
+                      var memberCacheColor = cCyan
+                      liveUpdaters.add {
+                          // License check mein crypto hota hai - har second ki bajaye
+                          // 15 second cache; block ho jaye to foran refresh.
+                          val now = System.currentTimeMillis()
+                          if (now - memberCacheAt > 15000L || (isBlocked() && memberCacheLine != "License Deactivated")) {
+                              memberCacheAt = now
+                              memberCacheLine = memberLine()
+                              memberCacheColor = if (isBlocked()) cRed else if (License.current(this).ok) cGreenBright else cCyan
+                          }
+                          if (memberTv.text.toString() != memberCacheLine) memberTv.text = memberCacheLine
+                          memberTv.setTextColor(memberCacheColor)
+                      }
+
+
+                  val box = col()
+                  box.setPadding(0, dp(10), 0, 0)
+                  box.visibility = if (homeSettingsOpen) View.VISIBLE else View.GONE
+                  statusCard.addView(box)
+                  setHeader.setOnClickListener {
+                      homeSettingsOpen = !homeSettingsOpen
+                      box.visibility = if (homeSettingsOpen) View.VISIBLE else View.GONE
+                      chevHolder.removeAllViews()
+                      chevHolder.addView(IconView(if (homeSettingsOpen) "chev_up" else "chev_down", cAccent, cAccent),
+                          FrameLayout.LayoutParams(MATCH, MATCH))
+                  }
+                  root.addView(statusCard, lp(MATCH, WRAP, 0f, 12))
+
                   fun sectionLabel(text: String): TextView {
                       val t = tv(text, 12f, cMuted, true)
                       t.setPadding(dp(2), dp(4), 0, 0)
-                      root.addView(t, lp(MATCH, WRAP, 0f, 8))
+                      box.addView(t, lp(MATCH, WRAP, 0f, 8))
                       return t
                   }
-                  sectionLabel("TARGET APPLICATION")
-                  val targetList = tiktokApps()
-                  val targetCells = ArrayList<Triple<LinearLayout, TextView, TextView>>()
-                  val targetCellData = ArrayList<Pair<String, String>>()
-                  if (targetList.isEmpty()) {
-                      val none = card()
-                      none.addView(tv("TikTok is not installed on this phone", 14f, cRed, true))
-                      none.addView(subTv("Install TikTok, TikTok Asia, TikTok Lite or a clone, then come back here."))
-                      root.addView(none, lp(MATCH, WRAP, 0f, 14))
-                  } else {
-                      var idx = 0
-                      while (idx < targetList.size) {
-                          val rowApps = LinearLayout(this)
-                          rowApps.orientation = LinearLayout.HORIZONTAL
-                          for (colI in 0 until 3) {
-                              if (idx + colI < targetList.size) {
-                                  val (label, pkg) = targetList[idx + colI]
-                                  val sel = pkg == curTarget
-                                  val cell = col()
-                                  cell.gravity = Gravity.CENTER_HORIZONTAL
-                                  cell.setPadding(dp(6), dp(12), dp(6), dp(12))
-                                  cell.background = shape(if (sel) cAccentDim else cCard, 16, if (sel) cCyan else cBorder)
-                                  val note = tv("\u266A", 17f, if (sel) cCyan else cMuted, true)
-                                  note.gravity = Gravity.CENTER
-                                  cell.addView(note)
-                                  val nm = tv(label + if (sel) " \u2713" else "", 13f, cText, true)
-                                  nm.gravity = Gravity.CENTER
-                                  nm.setPadding(0, dp(4), 0, 0)
-                                  cell.addView(nm)
-                                  val inst = tv("installed", 11f, cGreenBright, false)
-                                  inst.gravity = Gravity.CENTER
-                                  cell.addView(inst)
-                                  targetCells.add(Triple(cell, note, nm))
-                                  targetCellData.add(Pair(label, pkg))
-                                  cell.setOnClickListener {
-                                      curTarget = pkg
-                                      prefs.edit().putString("targetPkg", pkg).putString("pkg", pkg).apply()
-                                      for (ci in targetCells.indices) {
-                                          val (c2, note2, nm2) = targetCells[ci]
-                                          val (label2, pkg2) = targetCellData[ci]
-                                          val sel2 = pkg2 == curTarget
-                                          c2.background = shape(if (sel2) cAccentDim else cCard, 16, if (sel2) cCyan else cBorder)
-                                          note2.setTextColor(if (sel2) cCyan else cMuted)
-                                          nm2.text = label2 + if (sel2) " \u2713" else ""
+
+                      // ---- TARGET APPLICATION: TikTok + clones, sab bahir hi select ----
+                      sectionLabel("TARGET APPLICATION")
+                      val targetList = tiktokApps()
+                      val targetCells = ArrayList<Triple<LinearLayout, TextView, TextView>>()
+                      val targetCellData = ArrayList<Pair<String, String>>()
+                      if (targetList.isEmpty()) {
+                          val none = card()
+                          none.addView(tv("TikTok is not installed on this phone", 14f, cRed, true))
+                          none.addView(subTv("Install TikTok, TikTok Asia, TikTok Lite or a clone, then come back here."))
+                          box.addView(none, lp(MATCH, WRAP, 0f, 14))
+                      } else {
+                          var idx = 0
+                          while (idx < targetList.size) {
+                              val rowApps = LinearLayout(this)
+                              rowApps.orientation = LinearLayout.HORIZONTAL
+                              for (colI in 0 until 3) {
+                                  if (idx + colI < targetList.size) {
+                                      val (label, pkg) = targetList[idx + colI]
+                                      val sel = pkg == curTarget
+                                      val cell = col()
+                                      cell.gravity = Gravity.CENTER_HORIZONTAL
+                                      cell.setPadding(dp(6), dp(12), dp(6), dp(12))
+                                      cell.background = shape(if (sel) cAccentDim else cCard, 16, if (sel) cCyan else cBorder)
+                                      val note = tv("\u266A", 17f, if (sel) cCyan else cMuted, true)
+                                      note.gravity = Gravity.CENTER
+                                      cell.addView(note)
+                                      val nm = tv(label + if (sel) " \u2713" else "", 13f, cText, true)
+                                      nm.gravity = Gravity.CENTER
+                                      nm.setPadding(0, dp(4), 0, 0)
+                                      cell.addView(nm)
+                                      val inst = tv("installed", 11f, cGreenBright, false)
+                                      inst.gravity = Gravity.CENTER
+                                      cell.addView(inst)
+                                      targetCells.add(Triple(cell, note, nm))
+                                      targetCellData.add(Pair(label, pkg))
+                                      cell.setOnClickListener {
+                                          curTarget = pkg
+                                          prefs.edit().putString("targetPkg", pkg).putString("pkg", pkg).apply()
+                                          for (ci in targetCells.indices) {
+                                              val (c2, note2, nm2) = targetCells[ci]
+                                              val (label2, pkg2) = targetCellData[ci]
+                                              val sel2 = pkg2 == curTarget
+                                              c2.background = shape(if (sel2) cAccentDim else cCard, 16, if (sel2) cCyan else cBorder)
+                                              note2.setTextColor(if (sel2) cCyan else cMuted)
+                                              nm2.text = label2 + if (sel2) " \u2713" else ""
+                                          }
+                                          refreshHomeSummary()
                                       }
-                                      refreshHomeSummary()
+                                      val cp = LinearLayout.LayoutParams(0, WRAP, 1f)
+                                      if (colI > 0) cp.leftMargin = dp(5)
+                                      if (colI < 2) cp.rightMargin = dp(5)
+                                      rowApps.addView(cell, cp)
+                                  } else {
+                                      val cp = LinearLayout.LayoutParams(0, WRAP, 1f)
+                                      if (colI > 0) cp.leftMargin = dp(5)
+                                      if (colI < 2) cp.rightMargin = dp(5)
+                                      rowApps.addView(View(this), cp)
                                   }
-                                  val cp = LinearLayout.LayoutParams(0, WRAP, 1f)
-                                  if (colI > 0) cp.leftMargin = dp(5)
-                                  if (colI < 2) cp.rightMargin = dp(5)
-                                  rowApps.addView(cell, cp)
-                              } else {
-                                  val cp = LinearLayout.LayoutParams(0, WRAP, 1f)
-                                  if (colI > 0) cp.leftMargin = dp(5)
-                                  if (colI < 2) cp.rightMargin = dp(5)
-                                  rowApps.addView(View(this), cp)
                               }
+                              box.addView(rowApps, lp(MATCH, WRAP, 0f, 10))
+                              idx += 3
                           }
-                          root.addView(rowApps, lp(MATCH, WRAP, 0f, 10))
-                          idx += 3
                       }
-                  }
 
-                  // ---- AUTOMATION: Follow / Unfollow yahin select ----
+
                   sectionLabel("AUTOMATION")
-                  val followCard = hubCardImage(
-                      R.drawable.follow_man, "+", cGreenBright, "Follow Automation",
-                      "max " + prefs.getInt("followMax", 5000) + " \u2022 " + pace() + "/min",
-                      selected = curMode == "follow"
-                  ) {
-                      curMode = "follow"
-                      prefs.edit().putString("homeMode", "follow").putString("wf", "follow").apply()
-                      refreshHomeSummary()
-                  }
-                  followCardRef = followCard
-                  root.addView(followCard, lp(MATCH, WRAP, 0f, 10))
-                  val unfollowCard = hubCardImage(
-                      R.drawable.unfollow_man, "\u2212", cRed, "Unfollow Cleanup",
-                      "max " + prefs.getInt("unfollowMax", 5000) + " \u2022 " + ufLabelNow(),
-                      selected = curMode == "unfollow"
-                  ) {
-                      curMode = "unfollow"
-                      prefs.edit().putString("homeMode", "unfollow").putString("wf", "unfollow").apply()
-                      refreshHomeSummary()
-                  }
-                  unfollowCardRef = unfollowCard
-                  root.addView(unfollowCard, lp(MATCH, WRAP, 0f, 12))
+                  box.addView(tv("Choose Follow Automation or Unfollow Cleanup in the cards above.", 12f, cMuted, false), lp(MATCH, WRAP, 0f, 12))
 
-                  // ---- WHO TO UNFOLLOW ----
-                  sectionLabel("WHO TO UNFOLLOW")
-                  val curUf = when (prefs.getString("ufT", "both")) {
-                      "following" -> "Following"
-                      "friends" -> "Friends"
-                      else -> "Both"
-                  }
-                  root.addView(chipRow(listOf("Following", "Friends", "Both"), curUf) { sel ->
-                      prefs.edit().putString("ufT", sel.lowercase()).apply()
-                      refreshHomeSummary()
-                  }, lp(MATCH, WRAP, 0f, 6))
-                  val ufNote = subTv(
-                      when (prefs.getString("ufT", "both")) {
-                          "following" -> "Only \"Following\" buttons will be tapped, \"Friends\" will not be touched."
-                          "friends" -> "Only \"Friends\" buttons will be tapped, \"Following\" will not be touched."
-                          else -> "\"Following\" and \"Friends\" - both will be tapped. Nothing else will be tapped."
+                      // ---- WHO TO UNFOLLOW ----
+                      sectionLabel("WHO TO UNFOLLOW")
+                      val curUf = when (prefs.getString("ufT", "both")) {
+                          "following" -> "Following"
+                          "friends" -> "Friends"
+                          else -> "Both"
                       }
-                  )
-                  ufNoteRef = ufNote
-                  root.addView(ufNote, lp(MATCH, WRAP, 0f, 12))
+                      box.addView(chipRow(listOf("Following", "Friends", "Both"), curUf) { sel ->
+                          prefs.edit().putString("ufT", sel.lowercase()).apply()
+                          refreshHomeSummary()
+                      }, lp(MATCH, WRAP, 0f, 6))
+                      val ufNote = subTv(
+                          when (prefs.getString("ufT", "both")) {
+                              "following" -> "Only \"Following\" buttons will be tapped, \"Friends\" will not be touched."
+                              "friends" -> "Only \"Friends\" buttons will be tapped, \"Following\" will not be touched."
+                              else -> "\"Following\" and \"Friends\" - both will be tapped. Nothing else will be tapped."
+                          }
+                      )
+                      ufNoteRef = ufNote
+                      box.addView(ufNote, lp(MATCH, WRAP, 0f, 12))
 
-                  // ---- SPEED bahir hi ----
-                  sectionLabel("SPEED")
-                  root.addView(chipRow(
-                      listOf("60/min", "100/min", "140/min", "180/min", "240/min"),
-                      pace().toString() + "/min"
-                  ) { sel ->
-                      setPace(sel.removeSuffix("/min").toInt())
-                      refreshHomeSummary()
-                  }, lp(MATCH, WRAP, 0f, 12))
+                      // ---- SPEED bahir hi ----
+                      sectionLabel("SPEED")
+                      box.addView(chipRow(
+                          listOf("60/min", "100/min", "140/min", "180/min", "240/min"),
+                          pace().toString() + "/min"
+                      ) { sel ->
+                          setPace(sel.removeSuffix("/min").toInt())
+                          refreshHomeSummary()
+                      }, lp(MATCH, WRAP, 0f, 12))
 
-                  // ---- MAXIMUM ACTIONS bahir hi (selected mode ka limit) ----
-                  limitLabelRef = sectionLabel(if (curMode == "unfollow") "HOW MANY TO UNFOLLOW" else "HOW MANY TO FOLLOW")
-                  val curLim = prefs.getInt(if (curMode == "unfollow") "unfollowMax" else "followMax", 5000)
-                  val limitRow = chipRow(
-                      listOf("1000", "3000", "5000", "7000", "10000"),
-                      if (curLim in listOf(1000, 3000, 5000, 7000, 10000)) curLim.toString() else ""
-                  ) { sel ->
-                      val k = if (curMode == "unfollow") "unfollowMax" else "followMax"
-                      prefs.edit().putInt(k, sel.toInt()).apply()
-                      refreshHomeSummary()
-                  }
-                  limitRowRef = limitRow
-                  root.addView(limitRow, lp(MATCH, WRAP, 0f, 12))
+                      // ---- MAXIMUM ACTIONS bahir hi (selected mode ka limit) ----
+                      limitLabelRef = sectionLabel(if (curMode == "unfollow") "HOW MANY TO UNFOLLOW" else "HOW MANY TO FOLLOW")
+                      val curLim = prefs.getInt(if (curMode == "unfollow") "unfollowMax" else "followMax", 5000)
+                      val limitRow = chipRow(
+                          listOf("1000", "3000", "5000", "7000", "10000"),
+                          if (curLim in listOf(1000, 3000, 5000, 7000, 10000)) curLim.toString() else ""
+                      ) { sel ->
+                          val k = if (curMode == "unfollow") "unfollowMax" else "followMax"
+                          prefs.edit().putInt(k, sel.toInt()).apply()
+                          refreshHomeSummary()
+                      }
+                      limitRowRef = limitRow
+                      box.addView(limitRow, lp(MATCH, WRAP, 0f, 12))
 
-                  // ---- ACTIVE CONFIGURATION summary ----
-                  val cfg = card()
-                  cfg.addView(tv("ACTIVE CONFIGURATION", 12f, cMuted, true))
-                  val cfgLine = tv("", 14f, cText, true)
-                  cfgLineRef = cfgLine
-                  cfgLine.setPadding(0, dp(5), 0, 0)
-                  cfg.addView(cfgLine)
-                  cfg.addView(subTv("Tap START, open the list in TikTok, then tap START in the panel."))
-                  root.addView(cfg, lp(MATCH, WRAP, 0f, 12))
+
                   refreshHomeSummary()
 
-                  // ---- START + Show/Hide Panel ----
-                  val svcNow = AutoClickService.instance
-                  val startLabel = when {
-                      svcNow?.uiRunning() == true && svcNow.uiPaused() -> "\u25B6 RESUME"
-                      svcNow?.uiRunning() == true -> "\u25B6 RUNNING - OPEN TIKTOK"
-                      else -> "\u25B6 START"
+                      val panelRow = LinearLayout(this)
+                      panelRow.orientation = LinearLayout.HORIZONTAL
+                      val showBtn = gradBtn("Show Panel", cAccentDim) {
+                          val s = AutoClickService.instance
+                          if (isBlocked()) {
+                              showBlockedDialog()
+                          } else if (!serviceEnabled() || s == null) {
+                              toast("Turn ON Accessibility first")
+                              nav("permissions")
+                          } else {
+                              s.showPanel()
+                              toast("Panel is showing")
+                          }
+                      }
+                      showBtn.setTextColor(cText)
+                      val hideBtn = gradBtn("Hide Panel", cAccentDim) {
+                          val s = AutoClickService.instance
+                          if (s == null) toast("Panel is already hidden")
+                          else {
+                              s.closePanel()
+                              toast("Panel hidden")
+                          }
+                      }
+                      hideBtn.setTextColor(cText)
+                      val p1 = LinearLayout.LayoutParams(0, WRAP, 1f); p1.rightMargin = dp(5)
+                      val p2 = LinearLayout.LayoutParams(0, WRAP, 1f); p2.leftMargin = dp(5)
+                      panelRow.addView(showBtn, p1)
+                      panelRow.addView(hideBtn, p2)
+                      box.addView(panelRow, lp(MATCH, WRAP, 0f, 12))
+
+                      box.addView(hubCard("\u2713", "Permissions", "Accessibility, Overlay, Battery") { nav("permissions") }, lp(MATCH, WRAP, 0f, 0))
+
+                  // ---- live state: Play <-> Pause, status line, stop control ----
+                  fun refreshRun() {
+                      val s = AutoClickService.instance
+                      val running = s != null && s.uiRunning()
+                      val paused = s != null && s.uiRunning() && s.uiPaused()
+                      orb.mode = if (running && !paused) 1 else 0
+                      orb.active = running && !paused
+                      ctrlRow.visibility = if (running) View.VISIBLE else View.INVISIBLE
+                      val stateLine: String
+                      val stateCol: Int
+                      val statLine: String
+                      val statCol: Int
+                      when {
+                          isBlocked() -> {
+                              stateLine = "LICENSE DEACTIVATED"; stateCol = cRed
+                              statLine = "Deactivated"; statCol = cRed
+                          }
+                          running && paused && s != null -> {
+                              stateLine = "PAUSED \u2022 TAP TO RESUME"; stateCol = cOrange
+                              statLine = "Paused \u2022 " + s.uiTapCount() + " / " + s.uiMaxActions(); statCol = cOrange
+                          }
+                          running && s != null -> {
+                              stateLine = "RUNNING \u2022 TAP TO PAUSE"; stateCol = cGreenBright
+                              statLine = "Running \u2022 " + s.uiTapCount() + " / " + s.uiMaxActions(); statCol = cGreenBright
+                          }
+                          !serviceEnabled() -> {
+                              stateLine = "TAP TO START"; stateCol = cAccent
+                              statLine = "Idle \u2022 Accessibility is OFF"; statCol = cOrange
+                          }
+                          else -> {
+                              stateLine = "TAP TO START"; stateCol = cAccent
+                              statLine = "Ready"; statCol = cAccent
+                          }
+                      }
+                      if (stateTv.text.toString() != stateLine) stateTv.text = stateLine
+                      stateTv.setTextColor(stateCol)
+                      if (statusText.text.toString() != statLine) statusText.text = statLine
+                      (statusDot.background as? GradientDrawable)?.setColor(statCol)
                   }
-                  val startBtn = gradBtn(startLabel) {
+                  liveUpdaters.add { refreshRun() }
+                  refreshRun()
+
+                  orb.setOnClickListener {
                       val s = AutoClickService.instance
                       when {
                           isBlocked() -> showBlockedDialog()
@@ -2489,81 +2533,45 @@ jobs:
                               toast("Resumed")
                               openApp(selectedTarget())
                           }
-                          s != null && s.uiRunning() -> openApp(selectedTarget())
+                          s != null && s.uiRunning() -> {
+                              s.uiPause()
+                              toast("Paused")
+                          }
                           prefs.getInt(if (curMode == "unfollow") "unfollowMax" else "followMax", 5000) <= 0 -> toast("Set a limit above 0")
                           else -> launch(curMode)
                       }
-                  }
-                  startBtn.textSize = 17f
-                  startBtn.setPadding(dp(16), dp(16), dp(16), dp(16))
-                  root.addView(startBtn, lp(MATCH, WRAP, 0f, 10))
-                  liveUpdaters.add {
-                      val s2 = AutoClickService.instance
-                      val nl = when {
-                          s2?.uiRunning() == true && s2.uiPaused() -> "\u25B6 RESUME"
-                          s2?.uiRunning() == true -> "\u25B6 RUNNING - OPEN TIKTOK"
-                          else -> "\u25B6 START"
-                      }
-                      if (startBtn.text.toString() != nl) startBtn.text = nl
+                      uiHandler.postDelayed({ refreshRun() }, 350)
                   }
 
-                  val panelRow = LinearLayout(this)
-                  panelRow.orientation = LinearLayout.HORIZONTAL
-                  val showBtn = gradBtn("Show Panel", cAccentDim) {
-                      val s = AutoClickService.instance
-                      if (isBlocked()) {
-                          showBlockedDialog()
-                      } else if (!serviceEnabled() || s == null) {
-                          toast("Turn ON Accessibility first")
-                          nav("permissions")
-                      } else {
-                          s.showPanel()
-                          toast("Panel is showing")
-                      }
-                  }
-                  showBtn.setTextColor(cText)
-                  val hideBtn = gradBtn("Hide Panel", cAccentDim) {
-                      val s = AutoClickService.instance
-                      if (s == null) toast("Panel is already hidden")
-                      else {
-                          s.closePanel()
-                          toast("Panel hidden")
-                      }
-                  }
-                  hideBtn.setTextColor(cText)
-                  val p1 = LinearLayout.LayoutParams(0, WRAP, 1f); p1.rightMargin = dp(5)
-                  val p2 = LinearLayout.LayoutParams(0, WRAP, 1f); p2.leftMargin = dp(5)
-                  panelRow.addView(showBtn, p1)
-                  panelRow.addView(hideBtn, p2)
-                  root.addView(panelRow, lp(MATCH, WRAP, 0f, 12))
-
-                  root.addView(hubCard("\u2713", "Permissions", "Accessibility, Overlay, Battery") { nav("permissions") }, lp(MATCH, WRAP, 0f, 0))
+                  // ---- 6. Navigation shortcuts: Stats / Settings / Theme / More ----
                   run {
-                      val feat = card()
-                      val fr = LinearLayout(this)
-                      fr.orientation = LinearLayout.HORIZONTAL
-                      val items = listOf(
-                          Pair("\u26A1", "Fast\nClicking"),
-                          Pair("\u25CE", "Custom\nTap Position"),
-                          Pair("\u261D", "Easy\nTo Use"),
-                          Pair("\uD83D\uDEE1", "Safe &\nReliable")
-                      )
-                      for (it2 in items) {
-                          val cell = col()
-                          cell.gravity = Gravity.CENTER_HORIZONTAL
-                          val ic = tv(it2.first, 24f, cCyan, true)
-                          ic.gravity = Gravity.CENTER
-                          cell.addView(ic)
-                          val lb = tv(it2.second, 11f, cText, false)
-                          lb.gravity = Gravity.CENTER
-                          lb.setPadding(0, dp(4), 0, 0)
-                          cell.addView(lb)
-                          fr.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
+                      val shortRow = LinearLayout(this)
+                      shortRow.orientation = LinearLayout.HORIZONTAL
+                      fun shortcut(kind: String, label: String, onClick: () -> Unit) {
+                          val t = col()
+                          t.gravity = Gravity.CENTER_HORIZONTAL
+                          t.setPadding(dp(4), dp(12), dp(4), dp(10))
+                          t.background = metalBg(16, false)
+                          t.addView(IconView(kind, cText, cAccent), LinearLayout.LayoutParams(dp(26), dp(26)))
+                          val l = tv(label, 11f, cMuted, true)
+                          l.gravity = Gravity.CENTER
+                          l.setPadding(0, dp(6), 0, 0)
+                          t.addView(l, LinearLayout.LayoutParams(MATCH, WRAP))
+                          t.setOnClickListener { onClick() }
+                          val p = LinearLayout.LayoutParams(0, WRAP, 1f)
+                          p.leftMargin = dp(4)
+                          p.rightMargin = dp(4)
+                          shortRow.addView(t, p)
                       }
-                      feat.addView(fr)
-                      root.addView(feat, lp(MATCH, WRAP, 0f, 8))
+                      shortcut("stats", "Stats") { nav("status") }
+                      shortcut("settings", "Settings") { nav("settings") }
+                      shortcut("theme", "Theme") { showThemePicker() }
+                      shortcut("more", "More") { showMoreMenu() }
+                      root.addView(shortRow, lp(MATCH, WRAP, 0f, 8))
                   }
               }
+
+
 
               // ---------- AUTOMATION ROWS ----------
               private fun hubCardImage(resId: Int, badge: String, badgeColor: Int, title: String, sub: String, selected: Boolean = false, onClick: () -> Unit): LinearLayout {
@@ -3221,7 +3229,7 @@ jobs:
                   logoLp.gravity = Gravity.CENTER_HORIZONTAL
                   logoLp.bottomMargin = dp(10)
                   root.addView(logo, logoLp)
-                  val title = tv("AutoPulse", 20f, cText, true)
+                  val title = tv("AutoPluse", 20f, cText, true)
                   title.gravity = Gravity.CENTER
                   root.addView(title, lp(MATCH, WRAP, 0f, 2))
                   val sub = tv("Enter your license key to unlock full access", 13f, cMuted, false)
@@ -3324,6 +3332,326 @@ jobs:
                   root.addView(waLine, lp(MATCH, WRAP, 0f, 0))
               }
 
+              // ---------- PREMIUM / SUBSCRIPTION (server-verified) ----------
+              private var subBusy = false
+              private var subNote = ""
+              private var subPolling = false
+              private var subPollTries = 0
+
+              private fun fmtDateTime(ms: Long): String =
+                  SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(java.util.Date(ms))
+
+              private fun pkr(n: Int): String = "PKR " + String.format(Locale.US, "%,d", n)
+
+              // Called from onResume: refresh the signed status and pick up any payment that finished in the browser.
+              private fun subOnResume() {
+                  if (!Config.apiReady()) return
+                  Subscription.refresh(this) { ok, _ ->
+                      if (ok && !isFinishing) {
+                          if (screen == "membership") render()
+                          if (android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("subNotifAsked", false) &&
+                              Subscription.phase(this) == "trial" &&
+                              checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                          ) {
+                              prefs.edit().putBoolean("subNotifAsked", true).apply()
+                              requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+                          }
+                      }
+                  }
+                  if (Subscription.pendingOrder(this).isNotEmpty() && !subPolling) {
+                      subPollTries = 0
+                      pollPending()
+                  }
+              }
+
+              private fun pollPending() {
+                  val oid = Subscription.pendingOrder(this)
+                  if (oid.isEmpty() || isFinishing) { subPolling = false; return }
+                  subPolling = true
+                  Subscription.orderState(this, oid) { state ->
+                      when (state) {
+                          "paid" -> {
+                              subPolling = false
+                              val plan = Subscription.pendingPlan(this)
+                              Subscription.clearPending(this)
+                              subNote = ""
+                              showPaymentSuccess(plan)
+                              render()
+                          }
+                          "failed", "rejected", "expired" -> {
+                              subPolling = false
+                              Subscription.clearPending(this)
+                              subNote = "Payment was not completed, so premium was not activated. If money was deducted, it is verified automatically \u2013 or tap Restore Purchases in a few minutes."
+                              toast("Payment failed or was cancelled")
+                              render()
+                          }
+                          else -> {
+                              subPollTries++
+                              if (subPollTries == 1) {
+                                  subNote = "Waiting for payment confirmation\u2026"
+                                  if (screen == "membership") render()
+                              }
+                              if (subPollTries < 40 && hasWindowFocus()) {
+                                  uiHandler.postDelayed({ pollPending() }, 3000)
+                              } else {
+                                  subPolling = false
+                                  if (subPollTries >= 40) {
+                                      subNote = "Still waiting for confirmation. If you have paid, tap Restore Purchases in a few minutes."
+                                      if (screen == "membership") render()
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun showPaymentSuccess(planId: String) {
+                  val st = Subscription.load(this)
+                  val until = if (st != null) fmtDateTime(st.paidUntil) else ""
+                  AlertDialog.Builder(this)
+                      .setTitle("Payment confirmed \u2713")
+                      .setMessage(Subscription.planTitle(planId) + " is now active.\n\nExpires: " + until + "\n\nThank you for supporting AutoPluse!")
+                      .setPositiveButton("Great", null)
+                      .show()
+              }
+
+              private fun confirmPurchase(p: Subscription.Plan) {
+                  if (subBusy) return
+                  AlertDialog.Builder(this)
+                      .setTitle("Confirm purchase")
+                      .setMessage(
+                          p.title + "\nPrice: " + pkr(p.pricePkr) + "\nAccess: " + p.length.removeSuffix(" of access") +
+                              "\n\nThis is a one-time payment. It will NOT renew automatically. Premium turns on only after our server verifies your payment."
+                      )
+                      .setPositiveButton("Pay " + pkr(p.pricePkr)) { _, _ -> startPurchase(p) }
+                      .setNegativeButton("Cancel", null)
+                      .show()
+              }
+
+              private fun startPurchase(p: Subscription.Plan) {
+                  subBusy = true
+                  subNote = "Preparing secure payment\u2026"
+                  render()
+                  Subscription.checkout(this, p.id) { co, msg ->
+                      subBusy = false
+                      if (co == null) {
+                          subNote = msg
+                          toast(msg)
+                      } else if (co.amount != p.pricePkr || co.currency != "PKR") {
+                          subNote = "The price shown did not match the server. Please update the app and try again."
+                      } else {
+                          Subscription.setPending(this, co.orderId, p.id)
+                          subNote = "Complete the payment in your browser, then come back to AutoPluse."
+                          try {
+                              startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(co.url)))
+                          } catch (e: Exception) {
+                              toast("No browser found to open the payment page")
+                          }
+                      }
+                      render()
+                  }
+              }
+
+              private fun remainingText(ph: String): String = when (ph) {
+                  "trial", "active" -> Subscription.fmtRemaining(Subscription.remainingMs(this)) + " left"
+                  "expired" -> "Expired"
+                  "stale" -> "Verification needed"
+                  else -> "Checking\u2026"
+              }
+
+              private fun subPlanCard(p: Subscription.Plan): LinearLayout {
+                  val best = p.id == Subscription.BEST_VALUE
+                  val c = card(if (best) cGold else 0)
+                  val top = rowC()
+                  top.addView(tv(p.title, 16f, cText, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+                  if (best) {
+                      val chip = tv("BEST VALUE", 10f, col("#1A1200"), true)
+                      chip.gravity = Gravity.CENTER
+                      chip.background = shape(cGold, 8, 0)
+                      chip.setPadding(dp(8), dp(4), dp(8), dp(4))
+                      top.addView(chip)
+                  }
+                  c.addView(top)
+
+                  val priceRow = rowC()
+                  priceRow.setPadding(0, dp(6), 0, 0)
+                  priceRow.addView(tv(pkr(p.pricePkr), 26f, cGold, true))
+                  val per = tv("  " + p.period, 13f, cMuted, false)
+                  priceRow.addView(per)
+                  c.addView(priceRow)
+
+                  val perDay = Math.round(p.pricePkr.toDouble() / p.days)
+                  val weekly = 300.0 / 7.0
+                  val save = 100 - Math.round((p.pricePkr.toDouble() / p.days) / weekly * 100).toInt()
+                  c.addView(subTv(p.length + " \u2022 about PKR " + perDay + " per day" + if (save > 0) " \u2022 Save " + save + "%" else ""))
+
+                  val btn = gradBtn(
+                      "Choose " + p.title.removeSuffix(" Premium") + " \u2022 " + pkr(p.pricePkr),
+                      if (best) 0 else col(Theme.current().accent),
+                      !subBusy
+                  ) { confirmPurchase(p) }
+                  if (!best && !subBusy) btn.setTextColor(col(Theme.current().onAccent))
+                  val bp = lp(MATCH, WRAP, 0f, 0)
+                  bp.topMargin = dp(12)
+                  c.addView(btn, bp)
+                  return c
+              }
+
+              private fun premiumScreen(root: LinearLayout) {
+                  screenHeader(root, "Premium", null)
+                  val ph = Subscription.phase(this)
+                  val st = Subscription.load(this)
+
+                  val logo = logoView(84)
+                  val logoLp = LinearLayout.LayoutParams(dp(84), dp(84))
+                  logoLp.gravity = Gravity.CENTER_HORIZONTAL
+                  logoLp.bottomMargin = dp(10)
+                  root.addView(logo, logoLp)
+                  val h = tv("Unlock AutoPluse Premium", 22f, cGold, true)
+                  h.gravity = Gravity.CENTER
+                  root.addView(h, lp(MATCH, WRAP, 0f, 4))
+                  val sub = tv("Enjoy uninterrupted access to all premium features.", 14f, cMuted, false)
+                  sub.gravity = Gravity.CENTER
+                  root.addView(sub, lp(MATCH, WRAP, 0f, 16))
+
+                  // ---- current status ----
+                  val border = when (ph) { "active" -> cGreenBright; "trial" -> cGold; "expired" -> cRed; else -> 0 }
+                  val sc = card(border)
+                  val head = rowC()
+                  val title = when (ph) {
+                      "trial" -> "Free Trial"
+                      "active" -> "Premium Active \u2713"
+                      "expired" -> "Subscription Expired"
+                      "stale" -> "Verification Needed"
+                      else -> "Checking your account\u2026"
+                  }
+                  head.addView(tv(title, 17f, if (ph == "active") cGreenBright else if (ph == "expired") cRed else cText, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+                  head.addView(badgeTv(when (ph) { "trial" -> "TRIAL"; "active" -> "ACTIVE"; "expired" -> "EXPIRED"; else -> "..." },
+                      if (ph == "active") cGreen else if (ph == "expired") cRed else cAccent))
+                  sc.addView(head)
+                  val remainTv = tv(remainingText(ph), 15f, cGold, true)
+                  remainTv.setPadding(0, dp(6), 0, 0)
+                  sc.addView(remainTv)
+                  val shownPhase = ph
+                  liveUpdaters.add {
+                      val now = Subscription.phase(this)
+                      if (now != shownPhase) render()
+                      else {
+                          val t = remainingText(now)
+                          if (remainTv.text.toString() != t) remainTv.text = t
+                      }
+                  }
+                  if (st != null && ph == "trial") sc.addView(subTv("Trial ends: " + fmtDateTime(st.trialEnd) + ". Premium features are fully unlocked during the trial."))
+                  if (st != null && ph == "active") sc.addView(subTv("Plan: " + Subscription.planTitle(st.planId) + "\nExpires: " + fmtDateTime(st.paidUntil) + "\nBuy again any time to add more time."))
+                  if (st != null && ph == "expired") sc.addView(subTv("Ended: " + fmtDateTime(Subscription.endMs(st)) + ". Choose a plan to continue. Your settings and click configurations are saved."))
+                  if (ph == "none" || ph == "stale") {
+                      sc.addView(subTv(if (ph == "stale") "Connect to the internet so we can verify your subscription." else "Contacting the server\u2026"))
+                      val retry = gradBtn("Retry", col(Theme.current().accent)) { Subscription.refresh(this) { _, _ -> render() } }
+                      retry.setTextColor(col(Theme.current().onAccent))
+                      val rp = lp(MATCH, WRAP, 0f, 0)
+                      rp.topMargin = dp(10)
+                      sc.addView(retry, rp)
+                  }
+                  if (subNote.isNotEmpty()) {
+                      val n = tv(subNote, 13f, cCyan, false)
+                      n.setPadding(0, dp(8), 0, 0)
+                      sc.addView(n)
+                  }
+                  root.addView(sc, lp(MATCH, WRAP, 0f, 14))
+
+                  // ---- free trial row (not purchasable) ----
+                  val tr = card()
+                  val trRow = rowC()
+                  trRow.addView(tv("1 Week \u2022 7-Day Free Trial", 14f, cText, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+                  trRow.addView(tv("FREE", 15f, cGreenBright, true))
+                  tr.addView(trRow)
+                  tr.addView(subTv(if (ph == "trial") "Active now. Included for every new user, one time per phone." else "Included once for every new user. It cannot be restarted."))
+                  root.addView(tr, lp(MATCH, WRAP, 0f, 12))
+
+                  // ---- paid plans ----
+                  for (p in Subscription.plans) root.addView(subPlanCard(p), lp(MATCH, WRAP, 0f, 12))
+
+                  // ---- restore ----
+                  val rc = card()
+                  rc.addView(titleTv("Restore purchases"))
+                  rc.addView(subTv("Reinstalled the app or changed phone? Your premium time is tied to your account."))
+                  val rb = gradBtn("Restore Purchases", col(Theme.current().accent)) {
+                      toast("Checking with the server\u2026")
+                      Subscription.refresh(this) { ok, msg ->
+                          if (ok) {
+                              if (Subscription.pendingOrder(this).isNotEmpty() && !subPolling) { subPollTries = 0; pollPending() }
+                              toast("Subscription status updated")
+                              render()
+                          } else toast(msg)
+                      }
+                  }
+                  rb.setTextColor(col(Theme.current().onAccent))
+                  val rbp = lp(MATCH, WRAP, 0f, 0)
+                  rbp.topMargin = dp(10)
+                  rc.addView(rb, rbp)
+                  if (st != null && st.code.isNotEmpty()) {
+                      val codeTv = tv("Your account code: " + st.code + "  (tap to copy)", 13f, cGold, true)
+                      codeTv.setPadding(0, dp(12), 0, 0)
+                      codeTv.setOnClickListener {
+                          val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                          cm.setPrimaryClip(ClipData.newPlainText("account code", st.code))
+                          toast("Account code copied")
+                      }
+                      rc.addView(codeTv)
+                      rc.addView(subTv("Save this code. Enter it on a new phone to bring your premium time with you."))
+                  }
+                  val codeField = EditText(this)
+                  codeField.hint = "Account code from your other phone"
+                  codeField.setSingleLine(true)
+                  codeField.gravity = Gravity.CENTER
+                  codeField.textSize = 15f
+                  codeField.setTextColor(cText)
+                  codeField.setHintTextColor(cMuted)
+                  codeField.background = shape(cBg, 14, cBorder)
+                  codeField.setPadding(dp(14), dp(12), dp(14), dp(12))
+                  val cfp = lp(MATCH, WRAP, 0f, 0)
+                  cfp.topMargin = dp(12)
+                  rc.addView(codeField, cfp)
+                  val cb = gradBtn("Restore with Account Code", col(Theme.current().accent)) {
+                      val code = codeField.text.toString()
+                      if (code.isBlank()) toast("Enter your account code first")
+                      else Subscription.restore(this, code) { ok, msg ->
+                          if (ok) { toast("Account restored"); render() } else toast(msg)
+                      }
+                  }
+                  cb.setTextColor(col(Theme.current().onAccent))
+                  val cbp = lp(MATCH, WRAP, 0f, 0)
+                  cbp.topMargin = dp(8)
+                  rc.addView(cb, cbp)
+                  root.addView(rc, lp(MATCH, WRAP, 0f, 12))
+
+                  // ---- trust ----
+                  val tc = card()
+                  tc.addView(titleTv("Simple and safe"))
+                  tc.addView(subTv("\u2713 One-time payments in PKR. Nothing renews automatically."))
+                  tc.addView(subTv("\u2713 Every payment is verified on our secure server before premium turns on."))
+                  tc.addView(subTv("\u2713 Your settings and click configurations are always kept, even after expiry."))
+                  root.addView(tc, lp(MATCH, WRAP, 0f, 12))
+
+                  val lic = tv("Have a license key from WhatsApp? Tap here to enter it.", 13f, cCyan, false)
+                  lic.gravity = Gravity.CENTER
+                  lic.setPadding(0, dp(6), 0, dp(4))
+                  lic.setOnClickListener { nav("license") }
+                  root.addView(lic, lp(MATCH, WRAP, 0f, 0))
+                  val help = tv("Need help? Contact support", 13f, cCyan, false)
+                  help.gravity = Gravity.CENTER
+                  help.setPadding(0, dp(6), 0, dp(6))
+                  help.setOnClickListener { nav("support") }
+                  root.addView(help, lp(MATCH, WRAP, 0f, 0))
+              }
+
+              private fun accessBlockedMessage(): String = when {
+                  !Config.apiReady() -> "Your 500 free trial actions are finished. Activate a license to continue."
+                  Subscription.phase(this) == "none" || Subscription.phase(this) == "stale" -> "Please connect to the internet to verify your subscription."
+                  else -> "Your free trial or subscription has ended. Choose a plan to continue."
+              }
+
+
               // ---------- PERMISSIONS ----------
               private fun permRow(title: String, desc: String, ok: Boolean, btn: String, onClick: () -> Unit): LinearLayout {
                   val c = card(if (ok) cGreenBright else cRed)
@@ -3375,7 +3703,7 @@ jobs:
 
                   val setup = card()
                   setup.addView(titleTv("Setup Instructions"))
-                  setup.addView(subTv("1) Turn on AutoPulse in Accessibility. On Android 13+, if you see 'Restricted setting', go to App info > ⋮ > Allow restricted settings."))
+                  setup.addView(subTv("1) Turn on AutoPluse in Accessibility. On Android 13+, if you see 'Restricted setting', go to App info > ⋮ > Allow restricted settings."))
                   setup.addView(subTv("2) Allow All Files Access once so your free trial cannot be reset by reinstalling."))
                   setup.addView(subTv("3) Press Start in a task, then open the TikTok Followers or Following list and tap START in the panel."))
                   root.addView(setup, lp(MATCH, WRAP, 0f, 0))
@@ -3489,9 +3817,9 @@ jobs:
                   val num = tv("03458017143", 26f, cGreenBright, true)
                   num.gravity = Gravity.CENTER
                   num.setPadding(0, dp(12), 0, 0)
-                  num.setOnClickListener { openWhatsApp("Hello, I need help with AutoPulse.") }
+                  num.setOnClickListener { openWhatsApp("Hello, I need help with AutoPluse.") }
                   c.addView(num)
-                  val chatBtn = gradBtn("Open WhatsApp", cWhatsApp) { openWhatsApp("Hello, I need help with AutoPulse.") }
+                  val chatBtn = gradBtn("Open WhatsApp", cWhatsApp) { openWhatsApp("Hello, I need help with AutoPluse.") }
                   val cbp = lp(MATCH, WRAP, 0f, 0)
                   cbp.topMargin = dp(14)
                   c.addView(chatBtn, cbp)
@@ -3501,7 +3829,7 @@ jobs:
                   faq.addView(titleTv("FAQ / Troubleshooting"))
                   faq.addView(subTv("• Buttons are not detected: Is Accessibility ON? Is a TikTok list screen open? TikTok must be in English (Follow / Following / Friends)."))
                   faq.addView(subTv("\u2022 The floating panel is missing: start a task from Home, or check Accessibility is ON."))
-                  faq.addView(subTv("• It stops in the middle: turn off battery optimization for AutoPulse."))
+                  faq.addView(subTv("• It stops in the middle: turn off battery optimization for AutoPluse."))
                   faq.addView(subTv("• 'Restricted setting' appears: App info > ⋮ > Allow restricted settings."))
                   faq.addView(subTv("• Follows disappear after refresh: TikTok limits how many follows it saves. Use a slower pace and take breaks."))
                   root.addView(faq, lp(MATCH, WRAP, 0f, 0))
@@ -3516,7 +3844,7 @@ jobs:
                   val lgp = LinearLayout.LayoutParams(dp(96), dp(96))
                   lgp.gravity = Gravity.CENTER_HORIZONTAL
                   center.addView(logo, lgp)
-                  val name = tv("AutoPulse", 26f, cText, true)
+                  val name = tv("AutoPluse", 26f, cText, true)
                   name.gravity = Gravity.CENTER
                   center.addView(name)
                   val tag = tv("Follow. Unfollow. Grow.", 15f, cCyan, false)
@@ -3535,9 +3863,9 @@ jobs:
                   c.addView(titleTv("WhatsApp Support"))
                   val num = tv("03458017143", 20f, cGreenBright, true)
                   num.setPadding(0, dp(6), 0, 0)
-                  num.setOnClickListener { openWhatsApp("Hello, I need help with AutoPulse.") }
+                  num.setOnClickListener { openWhatsApp("Hello, I need help with AutoPluse.") }
                   c.addView(num)
-                  val btn = gradBtn("Open WhatsApp", cWhatsApp) { openWhatsApp("Hello, I need help with AutoPulse.") }
+                  val btn = gradBtn("Open WhatsApp", cWhatsApp) { openWhatsApp("Hello, I need help with AutoPluse.") }
                   val bp = lp(MATCH, WRAP, 0f, 0)
                   bp.topMargin = dp(10)
                   c.addView(btn, bp)
@@ -3571,7 +3899,7 @@ jobs:
                       section("1. Use of the app",
                           "• You are responsible for following TikTok's terms and limits.\n• Too many or too fast follow/unfollow actions can get your account restricted. The developer is not responsible for that.\n• Do not use the app for spam or to misuse other people's accounts.")
                       section("2. Software license",
-                          "AutoPulse is licensed to you, not sold. A valid license gives you a personal, non-exclusive, non-transferable right to use the app on one device, for the plan period you paid for.")
+                          "AutoPluse is licensed to you, not sold. A valid license gives you a personal, non-exclusive, non-transferable right to use the app on one device, for the plan period you paid for.")
                       section("3. One key, one device",
                           "A license key works on one phone only. It is bound to that phone's Device ID. To move a key to a new phone, contact support on WhatsApp.")
                       section("4. Free trial",
@@ -3662,7 +3990,7 @@ jobs:
                       .setMessage("Your license has been deactivated by the seller. Contact on WhatsApp: 03458017143")
                       .setCancelable(false)
                       .setPositiveButton("WhatsApp") { _, _ ->
-                          openWhatsApp("Hello, my AutoPulse license has been deactivated. Please help.")
+                          openWhatsApp("Hello, my AutoPluse license has been deactivated. Please help.")
                       }
                       .setNegativeButton("Close", null)
                       .show()
@@ -3708,10 +4036,11 @@ jobs:
                               val newCode = json.optInt("versionCode", 0)
                               val newName = json.optString("versionName", "")
                               val apkUrl = json.optString("apk", "")
+                              val forPkg = json.optString("package", "")
                               val notes = json.optString("notes", "")
                               @Suppress("DEPRECATION")
                               val myCode = packageManager.getPackageInfo(packageName, 0).versionCode
-                              if (newCode > myCode && apkUrl.isNotEmpty()) {
+                              if (newCode > myCode && apkUrl.isNotEmpty() && forPkg == packageName) {
                                   newerName = newName
                                   newerNotes = notes
                                   newerApk = apkUrl
@@ -3743,7 +4072,7 @@ jobs:
               private fun showUpdateDialog(newName: String, notes: String, apkUrl: String) {
                   if (isFinishing || isDestroyed) return
                   val msg = StringBuilder()
-                  msg.append("AutoPulse ka naya version ")
+                  msg.append("AutoPluse ka naya version ")
                   if (newName.isNotEmpty()) msg.append("v").append(newName).append(" ")
                   msg.append("aa gaya hai.")
                   if (notes.isNotEmpty()) msg.append("\n\n").append(notes)
@@ -3773,7 +4102,7 @@ jobs:
                       }
                       val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                       val req = DownloadManager.Request(Uri.parse(apkUrl))
-                      req.setTitle("AutoPulse update")
+                      req.setTitle("AutoPluse update")
                       req.setDescription("Naya version download ho raha hai")
                       req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                       req.setMimeType("application/vnd.android.package-archive")
@@ -3902,6 +4231,7 @@ jobs:
               private var learnedManually = false
               private var tapCount = 0
               private var maxActions = 5000
+              private var lastAccessChk = 0L
               private var wfKey = "follow"
 
               // Workflow: sirf TikTok follow / unfollow
@@ -5718,7 +6048,12 @@ jobs:
                       cb(byText)
                       return
                   }
-                  if (learnedManually) {
+                  // Unfollow mein sirf "Following" ya sirf "Friends" chuna ho to rang wala
+                  // raasta use nahi hota: dono button ek hi rang ke hote hain, rang se farq
+                  // nahi hota aur galat wale button par bhi tap ho jata tha. Is surat mein
+                  // sirf TEXT detection chalti hai jo selection ko poori tarah maanti hai.
+                  val colorAllowed = !(isUnf() && (prefs.getString("ufT", "both") ?: "both") != "both")
+                  if (learnedManually && colorAllowed) {
                       screenshotScaled { bmp, scaleBack ->
                           val good: List<Rect> = if (bmp == null) {
                               emptyList()
@@ -6159,6 +6494,14 @@ jobs:
 
               private fun afterTaps(s: Int) {
                   if (running && s == session) {
+                      if (Config.apiReady() && System.currentTimeMillis() - lastAccessChk > 20000L) {
+                          lastAccessChk = System.currentTimeMillis()
+                          if (!Access.canRun(this)) {
+                              toggle()
+                              startBtn.text = "TRIAL END"
+                              return
+                          }
+                      }
                       startBtn.text = "STOP " + tapCount + "/" + maxActions
                       wfLabel.text = wfText() + "  \u2022  " + (tapCount * 100 / maxOf(1, maxActions)) + "%"
                       if (tapCount >= maxActions) {
@@ -6723,9 +7066,18 @@ jobs:
               // Pakistan example: 0300 1234567  ->  923001234567
               const val WA_NUMBER = "923458017143"
 
+              // ---- Subscription server (see backend/README.md) -------------------------------
+              // HTTPS address of YOUR deployed subscription server, e.g. "https://api.yourdomain.com".
+              // While this is blank the app keeps the old behaviour (license keys + 500 free actions).
+              const val API_BASE = ""
+
+              // Public half of the server's signing key. Printed by `npm run genkeys` in backend/.
+              // This is a PUBLIC key (safe to ship in the app). Never put a private key or gateway key here.
+              const val STATUS_PUBLIC_KEY = ""
 
               fun waReady(): Boolean = WA_NUMBER.length >= 11 && WA_NUMBER.all { it.isDigit() }
 
+              fun apiReady(): Boolean = API_BASE.startsWith("https://") && STATUS_PUBLIC_KEY.isNotBlank()
           }
           EOF
 
@@ -6749,7 +7101,7 @@ jobs:
 
               const val TRIAL_LIMIT = 500
 
-              fun allowed(ctx: Context): Boolean = License.isValid(ctx)
+              fun allowed(ctx: Context): Boolean = License.isValid(ctx) || Subscription.hasAccess(ctx)
 
               fun trialLeftMs(ctx: Context): Long = 0L
 
@@ -6828,13 +7180,377 @@ jobs:
                   return m
               }
 
-              fun trialRemaining(ctx: Context): Int = maxOf(0, TRIAL_LIMIT - trialUsed(ctx))
+              // With the subscription server configured, the old 500-action trial is retired (the 7-day trial is server-side).
+              fun trialRemaining(ctx: Context): Int = if (Config.apiReady()) 0 else maxOf(0, TRIAL_LIMIT - trialUsed(ctx))
 
               fun addTrial(ctx: Context, n: Int) {
-                  if (n <= 0) return
+                  if (n <= 0 || Config.apiReady()) return
                   val m = trialUsed(ctx) + n
                   prefs(ctx).edit().putInt("used", m).apply()
                   for (f in locations()) writeOne(ctx, f, m)
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/example/autoclicker/Subscription.kt << 'EOF'
+          package com.example.autoclicker
+
+          import android.content.Context
+          import android.os.Handler
+          import android.os.Looper
+          import android.provider.Settings
+          import android.util.Base64
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.security.KeyFactory
+          import java.security.MessageDigest
+          import java.security.Signature
+          import java.security.spec.X509EncodedKeySpec
+
+          // Client side of the AutoPluse subscription system.
+          //
+          // The SERVER owns the trial and all payments. This object only:
+          //   * asks the server for the account status (a signed message),
+          //   * checks the signature with the server's public key and that it was issued for THIS phone,
+          //   * works out the remaining time from the server clock (a rewound phone clock gains nothing),
+          //   * starts checkout and polls until the server says the payment was verified.
+          object Subscription {
+
+              const val OFFLINE_GRACE_MS = 3L * 24 * 60 * 60 * 1000   // how long a verified status may be used offline
+              const val DAY_MS = 86400000L
+
+              // Display only. The server holds the real prices and rejects anything else.
+              class Plan(val id: String, val title: String, val pricePkr: Int, val days: Int, val period: String, val length: String)
+
+              val plans = listOf(
+                  Plan("week", "1 Week Premium", 300, 7, "/ week", "7 days of access"),
+                  Plan("month", "1 Month Premium", 800, 30, "/ month", "1 month of access"),
+                  Plan("quarter", "3 Months Premium", 2100, 90, "/ 3 months", "3 months of access"),
+                  Plan("year", "1 Year Premium", 4500, 365, "/ year", "12 months of access")
+              )
+              const val BEST_VALUE = "year"
+
+              class Status(
+                  val trialEnd: Long, val paidUntil: Long, val planId: String,
+                  val serverNow: Long, val code: String, val fetchedWall: Long
+              )
+
+              class Checkout(val orderId: String, val amount: Int, val currency: String, val url: String)
+
+              private val main = Handler(Looper.getMainLooper())
+              @Volatile private var cachedPayload: String? = null
+              @Volatile private var cached: Status? = null
+
+              private fun prefs(ctx: Context) = ctx.getSharedPreferences("sub", Context.MODE_PRIVATE)
+
+              // Stable per phone and per app-signing key; survives reinstall and "clear data".
+              fun deviceKey(ctx: Context): String {
+                  val aid = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
+                  val md = MessageDigest.getInstance("SHA-256").digest(("autopulse-sub:" + aid).toByteArray())
+                  val sb = StringBuilder()
+                  for (b in md) sb.append(String.format("%02x", b))
+                  return sb.toString()
+              }
+
+              // ---------- signed status ----------
+
+              private fun verifySig(payload: String, sigB64: String): Boolean {
+                  return try {
+                      if (Config.STATUS_PUBLIC_KEY.isBlank()) return false
+                      val pub = KeyFactory.getInstance("EC")
+                          .generatePublic(X509EncodedKeySpec(Base64.decode(Config.STATUS_PUBLIC_KEY, Base64.DEFAULT)))
+                      val s = Signature.getInstance("SHA256withECDSA")
+                      s.initVerify(pub)
+                      s.update(payload.toByteArray(Charsets.UTF_8))
+                      s.verify(Base64.decode(sigB64, Base64.DEFAULT))
+                  } catch (e: Exception) {
+                      false
+                  }
+              }
+
+              private fun parse(ctx: Context, payload: String, sig: String, wall: Long): Status? {
+                  if (!verifySig(payload, sig)) return null
+                  return try {
+                      val j = JSONObject(payload)
+                      if (j.getString("d") != deviceKey(ctx)) return null      // issued for another phone
+                      Status(j.getLong("trialEnd"), j.getLong("paidUntil"), j.optString("plan", ""), j.getLong("now"), j.optString("code", ""), wall)
+                  } catch (e: Exception) {
+                      null
+                  }
+              }
+
+              // Returns the stored status if it is genuine (signature + this device), else null.
+              fun load(ctx: Context): Status? {
+                  val p = prefs(ctx)
+                  val payload = p.getString("payload", null) ?: return null
+                  if (payload == cachedPayload && cached != null) return cached
+                  val st = parse(ctx, payload, p.getString("sig", "") ?: "", p.getLong("wall", 0L))
+                  cachedPayload = payload
+                  cached = st
+                  return st
+              }
+
+              private fun applySigned(ctx: Context, status: JSONObject?): Boolean {
+                  if (status == null) return false
+                  val payload = status.optString("payload", "")
+                  val sig = status.optString("sig", "")
+                  val wall = System.currentTimeMillis()
+                  val st = parse(ctx, payload, sig, wall) ?: return false
+                  prefs(ctx).edit().putString("payload", payload).putString("sig", sig).putLong("wall", wall).apply()
+                  cachedPayload = payload
+                  cached = st
+                  SubscriptionNotifier.schedule(ctx)
+                  return true
+              }
+
+              // Best estimate of "server now". Never moves backwards, so rewinding the clock does not help.
+              fun nowMs(ctx: Context, st: Status): Long {
+                  val wall = System.currentTimeMillis()
+                  var est = st.serverNow + maxOf(0L, wall - st.fetchedWall)
+                  val p = prefs(ctx)
+                  val last = p.getLong("lastSeen", 0L)
+                  if (last > est) est = last
+                  else if (est - last > 60000L) p.edit().putLong("lastSeen", est).apply()
+                  return est
+              }
+
+              // none = never verified, stale = verified too long ago (must go online), trial, active, expired
+              fun phase(ctx: Context): String {
+                  if (!Config.apiReady()) return "off"
+                  val st = load(ctx) ?: return "none"
+                  val now = nowMs(ctx, st)
+                  if (now - st.serverNow > OFFLINE_GRACE_MS && (st.paidUntil > now || st.trialEnd > now)) return "stale"
+                  return when {
+                      st.paidUntil > now -> "active"
+                      st.trialEnd > now -> "trial"
+                      else -> "expired"
+                  }
+              }
+
+              fun hasAccess(ctx: Context): Boolean {
+                  val ph = phase(ctx)
+                  return ph == "trial" || ph == "active"
+              }
+
+              fun endMs(st: Status): Long = maxOf(st.trialEnd, st.paidUntil)
+
+              fun remainingMs(ctx: Context): Long {
+                  val st = load(ctx) ?: return 0L
+                  return maxOf(0L, endMs(st) - nowMs(ctx, st))
+              }
+
+              fun fmtRemaining(ms: Long): String {
+                  val days = ms / DAY_MS
+                  val hours = (ms % DAY_MS) / 3600000L
+                  val mins = (ms % 3600000L) / 60000L
+                  return when {
+                      days >= 1 -> days.toString() + (if (days == 1L) " day " else " days ") + hours + " hr"
+                      hours >= 1 -> hours.toString() + " hr " + mins + " min"
+                      else -> maxOf(1L, mins).toString() + " min"
+                  }
+              }
+
+              fun planTitle(id: String): String = plans.firstOrNull { it.id == id }?.title ?: "Premium"
+
+              // Short line for the home screen header. null = subscription system not configured.
+              fun memberLine(ctx: Context): String? {
+                  return when (phase(ctx)) {
+                      "off" -> null
+                      "trial" -> "Free Trial \u2022 " + fmtRemaining(remainingMs(ctx)) + " left"
+                      "active" -> "Premium \u2022 " + fmtRemaining(remainingMs(ctx)) + " left"
+                      "expired" -> "Expired \u2022 Choose a plan to continue"
+                      "stale" -> "Connect to the internet to verify"
+                      else -> "Checking your account\u2026"
+                  }
+              }
+
+              // ---------- network (always off the main thread) ----------
+
+              private fun call(ctx: Context, method: String, path: String, body: JSONObject?): JSONObject? {
+                  var c: HttpURLConnection? = null
+                  return try {
+                      c = URL(Config.API_BASE.trimEnd('/') + path).openConnection() as HttpURLConnection
+                      c.requestMethod = method
+                      c.connectTimeout = 10000
+                      c.readTimeout = 20000
+                      c.setRequestProperty("Accept", "application/json")
+                      c.setRequestProperty("Content-Type", "application/json")
+                      c.setRequestProperty("X-Device-Key", deviceKey(ctx))
+                      if (body != null) {
+                          c.doOutput = true
+                          c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                      }
+                      val code = c.responseCode
+                      val stream = if (code in 200..299) c.inputStream else c.errorStream
+                      val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                      val j = try { JSONObject(text) } catch (e: Exception) { JSONObject() }
+                      j.put("_http", code)
+                      j
+                  } catch (e: Exception) {
+                      null
+                  } finally {
+                      c?.disconnect()
+                  }
+              }
+
+              private fun errorOf(j: JSONObject?, fallback: String): String =
+                  if (j == null) "No internet connection. Please try again." else j.optString("error", fallback)
+
+              private fun bg(work: () -> Unit) { Thread { work() }.start() }
+              private fun ui(work: () -> Unit) { main.post { work() } }
+
+              // Creates the trial the first time, otherwise just refreshes. Also restores purchases for this phone.
+              fun refresh(ctx: Context, done: ((Boolean, String) -> Unit)? = null) {
+                  if (!Config.apiReady()) { done?.invoke(false, "Subscriptions are not configured"); return }
+                  val app = ctx.applicationContext
+                  bg {
+                      val j = call(app, "POST", "/v1/session", JSONObject())
+                      val ok = j != null && j.optInt("_http") == 200 && applySigned(app, j.optJSONObject("status"))
+                      val msg = if (ok) "OK" else errorOf(j, "Could not verify your account")
+                      ui { done?.invoke(ok, msg) }
+                  }
+              }
+
+              fun restore(ctx: Context, accountCode: String, done: (Boolean, String) -> Unit) {
+                  val app = ctx.applicationContext
+                  bg {
+                      val j = call(app, "POST", "/v1/restore", JSONObject().put("code", accountCode.trim()))
+                      val ok = j != null && j.optInt("_http") == 200 && applySigned(app, j.optJSONObject("status"))
+                      val msg = if (ok) "OK" else errorOf(j, "Could not restore this account")
+                      ui { done(ok, msg) }
+                  }
+              }
+
+              fun checkout(ctx: Context, planId: String, done: (Checkout?, String) -> Unit) {
+                  val app = ctx.applicationContext
+                  bg {
+                      val j = call(app, "POST", "/v1/checkout", JSONObject().put("planId", planId).put("acceptedNoAutoRenew", true))
+                      val url = j?.optString("checkoutUrl", "") ?: ""
+                      if (j != null && j.optInt("_http") == 200 && url.startsWith("https://")) {
+                          val co = Checkout(j.optString("orderId"), j.optInt("amount"), j.optString("currency"), url)
+                          ui { done(co, "OK") }
+                      } else {
+                          val msg = errorOf(j, "Could not start payment")
+                          ui { done(null, msg) }
+                      }
+                  }
+              }
+
+              // pending | paid | failed | rejected | expired | error
+              fun orderState(ctx: Context, orderId: String, done: (String) -> Unit) {
+                  val app = ctx.applicationContext
+                  bg {
+                      val j = call(app, "GET", "/v1/orders/" + orderId, null)
+                      var state = "error"
+                      if (j != null && j.optInt("_http") == 200) {
+                          state = j.optString("state", "error")
+                          if (state == "paid") applySigned(app, j.optJSONObject("status"))
+                      }
+                      ui { done(state) }
+                  }
+              }
+
+              // pending order, remembered so the result is picked up after the person returns from the payment page
+              fun setPending(ctx: Context, orderId: String, planId: String) {
+                  prefs(ctx).edit().putString("pendingOrder", orderId).putString("pendingPlan", planId).apply()
+              }
+              fun pendingOrder(ctx: Context): String = prefs(ctx).getString("pendingOrder", "") ?: ""
+              fun pendingPlan(ctx: Context): String = prefs(ctx).getString("pendingPlan", "") ?: ""
+              fun clearPending(ctx: Context) { prefs(ctx).edit().remove("pendingOrder").remove("pendingPlan").apply() }
+          }
+          EOF
+
+          cat > app/src/main/java/com/example/autoclicker/SubscriptionNotifier.kt << 'EOF'
+          package com.example.autoclicker
+
+          import android.app.AlarmManager
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.os.Build
+
+          // Reminders: 3 days left, 24 hours left, and when the trial / plan has ended.
+          // Times come from the signed server status, so they stay correct even if the phone clock is changed.
+          class SubscriptionReceiver : BroadcastReceiver() {
+              override fun onReceive(ctx: Context, intent: Intent) {
+                  if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+                      SubscriptionNotifier.schedule(ctx)
+                      return
+                  }
+                  val title = intent.getStringExtra("t") ?: return
+                  val text = intent.getStringExtra("m") ?: return
+                  SubscriptionNotifier.show(ctx, intent.getIntExtra("id", 7200), title, text)
+              }
+          }
+
+          object SubscriptionNotifier {
+              private const val CHANNEL = "subscription"
+              private const val ID_3D = 7201
+              private const val ID_1D = 7202
+              private const val ID_END = 7203
+
+              private fun pending(ctx: Context, id: Int, title: String, text: String): PendingIntent {
+                  val i = Intent(ctx, SubscriptionReceiver::class.java)
+                  i.putExtra("id", id)
+                  i.putExtra("t", title)
+                  i.putExtra("m", text)
+                  return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+              }
+
+              fun schedule(ctx: Context) {
+                  val app = ctx.applicationContext
+                  val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  for (id in intArrayOf(ID_3D, ID_1D, ID_END)) am.cancel(pending(app, id, "", ""))
+                  val st = Subscription.load(app) ?: return
+                  val paid = st.paidUntil > st.trialEnd && st.paidUntil > st.serverNow
+                  val end = if (paid) st.paidUntil else st.trialEnd
+                  if (end <= st.serverNow) return
+                  val what = if (paid) "premium plan" else "free trial"
+                  val tail = "Choose a plan to keep uninterrupted access."
+                  // server time -> this phone's wall clock
+                  fun at(serverMs: Long): Long = st.fetchedWall + (serverMs - st.serverNow)
+                  val plan = listOf(
+                      Triple(ID_3D, end - 3 * Subscription.DAY_MS, "Your $what ends in 3 days"),
+                      Triple(ID_1D, end - Subscription.DAY_MS, "Your $what ends in 24 hours"),
+                      Triple(ID_END, end, "Your $what has ended")
+                  )
+                  val wallNow = System.currentTimeMillis()
+                  for ((id, serverMs, title) in plan) {
+                      val t = at(serverMs)
+                      if (t <= wallNow) continue
+                      val body = if (id == ID_END) "Your settings and click configurations are saved. $tail" else tail
+                      try {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pending(app, id, title, body))
+                      } catch (e: Exception) {
+                      }
+                  }
+              }
+
+              fun show(ctx: Context, id: Int, title: String, text: String) {
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                  ) return
+                  val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  nm.createNotificationChannel(NotificationChannel(CHANNEL, "Subscription", NotificationManager.IMPORTANCE_HIGH))
+                  val open = PendingIntent.getActivity(
+                      ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  )
+                  val n = Notification.Builder(ctx, CHANNEL)
+                      .setSmallIcon(R.drawable.ic_logo_mark)
+                      .setContentTitle(title)
+                      .setContentText(text)
+                      .setStyle(Notification.BigTextStyle().bigText(text))
+                      .setContentIntent(open)
+                      .setAutoCancel(true)
+                      .build()
+                  nm.notify(id, n)
               }
           }
           EOF
@@ -6845,6 +7561,9 @@ jobs:
           -keep class com.example.autoclicker.License { *; }
           -keep class com.example.autoclicker.Config { *; }
           -keep class com.example.autoclicker.Access { *; }
+          -keep class com.example.autoclicker.Subscription { *; }
+          -keep class com.example.autoclicker.SubscriptionNotifier { *; }
+          -keep class com.example.autoclicker.SubscriptionReceiver { *; }
           EOF
 
           base64 -d app/keystore.b64 > app/fixed.keystore
@@ -6855,5 +7574,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AutoClicker-APK
+          name: AutoPluse-APK
           path: app/build/outputs/apk/debug/app-debug.apk
