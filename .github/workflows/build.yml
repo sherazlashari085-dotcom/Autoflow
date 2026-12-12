@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.autopluse.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 85
-                  versionName = "4.6"
+                  versionCode = 84
+                  versionName = "4.5"
               }
 
               compileOptions {
@@ -7425,7 +7425,7 @@ jobs:
 
                   val free = card()
                   free.addView(titleTv("Free Member"))
-                  free.addView(subTv(if (Config.apiReady()) "Each eligible device receives one 7-day server-verified free trial." else "Offline preview mode is active until the license server is configured."))
+                  free.addView(subTv("First install: 500 free actions. Trial does not reset on reinstall \u2014 then buy a plan to continue."))
                   if (!lic.ok) free.addView(subTv("Remaining: " + Access.trialRemaining(this) + " of 500 actions"))
                   root.addView(free, lp(MATCH, WRAP, 0f, 12))
 
@@ -7479,8 +7479,11 @@ jobs:
                       )
                       expLine.setPadding(0, dp(2), 0, 0)
                       status.addView(expLine)
-                  } else if (Subscription.phase(this) == "trial") {
-                      val trLine = tv("Your 7-day free trial is active. A license key will activate the selected plan on this device.", 13f, cMuted, false)
+                  } else if (Access.trialRemaining(this) > 0) {
+                      val trLine = tv(
+                          "Your 500 free trial actions are already included - no key needed until they finish.",
+                          13f, cMuted, false
+                      )
                       trLine.setPadding(0, dp(2), 0, 0)
                       status.addView(trLine)
                   }
@@ -7492,7 +7495,7 @@ jobs:
                   val devId = tv(License.deviceId(this), 19f, cCyan, true)
                   devId.setPadding(0, dp(6), 0, 0)
                   dev.addView(devId)
-                  dev.addView(subTv("Your first successful license activation binds that key to this phone. Each bulk key can be used only once."))
+                  dev.addView(subTv("Send this Device ID on WhatsApp when you buy a plan. Your key works only on this phone."))
                   val copyBtn = gradBtn("Copy Device ID", cAccentDim) {
                       val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                       cm.setPrimaryClip(ClipData.newPlainText("device id", License.deviceId(this)))
@@ -7508,7 +7511,7 @@ jobs:
                   val act = card()
                   act.addView(tv("LICENSE KEY", 12f, cMuted, true))
                   val keyField = EditText(this)
-                  keyField.hint = "APL-XXXXX-XXXXX-XXXXX-XXXXX"
+                  keyField.hint = "XXXX-XXXX-XXXX-XXXX"
                   keyField.setSingleLine(true)
                   keyField.gravity = Gravity.CENTER
                   keyField.textSize = 17f
@@ -7524,28 +7527,15 @@ jobs:
                   msg.gravity = Gravity.CENTER
                   msg.setPadding(0, dp(8), 0, 0)
                   val actBtn = gradBtn("\uD83D\uDD12 Activate License") {
-                      val entered = keyField.text.toString().trim()
-                      if (entered.isBlank()) {
-                          msg.setTextColor(cRed)
-                          msg.text = "Enter your license key first."
-                      } else if (!Config.apiReady()) {
-                          msg.setTextColor(cRed)
-                          msg.text = "License server is not configured yet. Please try again later."
+                      val res = License.activate(this, keyField.text.toString())
+                      if (res.ok) {
+                          prefs.edit().putString("memberType",
+                              if (res.expiry == "0" || daysLeft(res) > 31) "Golden" else "Premium").apply()
+                          toast("License activated - thank you!")
+                          render()
                       } else {
-                          msg.setTextColor(cCyan)
-                          msg.text = "Verifying your license with AutoPluse server..."
-                          Subscription.activateLicense(this, entered) { ok, message ->
-                              if (ok) {
-                                  prefs.edit().putString("memberType", if (Subscription.remainingMs(this) > 31L * Subscription.DAY_MS) "Golden" else "Premium").apply()
-                                  msg.setTextColor(cGreenBright)
-                                  msg.text = "License activated successfully."
-                                  toast("AutoPluse license activated!")
-                                  render()
-                              } else {
-                                  msg.setTextColor(cRed)
-                                  msg.text = message
-                              }
-                          }
+                          msg.setTextColor(cRed)
+                          msg.text = res.message
                       }
                   }
                   actBtn.textSize = 16f
@@ -8212,7 +8202,7 @@ jobs:
                   if (privacy) {
                       c.addView(tv(
                           "• Settings and statistics are stored only on your phone.\n" +
-                              "• License keys and membership status are verified by the AutoPluse license server and bound to this device.\n" +
+                              "• Your license key is checked on your phone against your Device ID. No account or server sign-up is needed.\n" +
                               "• The Accessibility service only reads button labels on the TikTok screen and taps them. It does not read passwords or messages.\n" +
                               "• The app checks online only for new-version updates.\n" +
                               "• No data is sold to third parties.",
@@ -11469,40 +11459,138 @@ jobs:
 
           cat > app/src/main/java/com/example/autoclicker/License.kt << 'EOF'
           package com.example.autoclicker
-          
+
           import android.content.Context
           import android.provider.Settings
+          import java.security.MessageDigest
           import java.text.SimpleDateFormat
+          import java.time.LocalDate
+          import java.time.format.DateTimeFormatter
           import java.util.Date
           import java.util.Locale
-          
-          // License entitlements are server-generated and verified. No signing secret is embedded in the APK.
+          import javax.crypto.Mac
+          import javax.crypto.spec.SecretKeySpec
+
+          // Short professional license keys: XXXX-XXXX-XXXX-XXXX (16 characters).
+          // Bit layout (80 bits): version 4 | expiry days 14 | device hash 32 | HMAC tag 30.
+          // Keys are generated only by the seller with keygen-autotap.html - never share that file.
           object License {
+
+              private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ123456789"
+              private val SECRET = "f9c87de3" + "f03d5635" + "ca3d30f498ac6f8e"
+              private const val LIFETIME = 16383
+              private const val EPOCH = "2024-01-01"
+
               class Info(val ok: Boolean, val message: String, val name: String, val expiry: String)
-          
+
               fun deviceId(ctx: Context): String {
                   val aid = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
-                  val hex = MessageDigestHolder.sha256("autotap:" + aid)
-                  return hex.substring(0, 4) + "-" + hex.substring(4, 8) + "-" + hex.substring(8, 12)
+                  val md = MessageDigest.getInstance("SHA-256").digest(("autotap:" + aid).toByteArray())
+                  val hex = StringBuilder()
+                  for (b in md) hex.append(String.format("%02X", b))
+                  val h = hex.substring(0, 12)
+                  return h.substring(0, 4) + "-" + h.substring(4, 8) + "-" + h.substring(8, 12)
               }
-          
+
+              private fun today(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+
+              private fun deviceHash(ctx: Context): ByteArray {
+                  val md = MessageDigest.getInstance("SHA-256").digest(("autotappro-lic:" + deviceId(ctx)).toByteArray())
+                  return md.copyOfRange(0, 4)
+              }
+
+              private fun hmac(data: ByteArray): ByteArray {
+                  val mac = Mac.getInstance("HmacSHA256")
+                  mac.init(SecretKeySpec(SECRET.toByteArray(), "HmacSHA256"))
+                  return mac.doFinal(data)
+              }
+
+              private class BitWriter {
+                  val bytes = ByteArray(10)
+                  var pos = 0
+                  fun put(value: Int, bits: Int) {
+                      for (i in bits - 1 downTo 0) {
+                          if (((value shr i) and 1) == 1) {
+                              bytes[pos / 8] = (bytes[pos / 8].toInt() or (1 shl (7 - pos % 8))).toByte()
+                          }
+                          pos++
+                      }
+                  }
+              }
+
+              private class BitReader(val bytes: ByteArray) {
+                  var pos = 0
+                  fun get(bits: Int): Int {
+                      var v = 0
+                      for (i in 0 until bits) {
+                          val bit = (bytes[pos / 8].toInt() shr (7 - pos % 8)) and 1
+                          v = (v shl 1) or bit
+                          pos++
+                      }
+                      return v
+                  }
+              }
+
+              private fun decode(key: String): ByteArray? {
+                  val clean = key.trim().uppercase().replace("-", "").replace(" ", "")
+                  if (clean.length != 16) return null
+                  val w = BitWriter()
+                  for (ch in clean) {
+                      val idx = ALPHABET.indexOf(ch)
+                      if (idx < 0) return null
+                      w.put(idx, 5)
+                  }
+                  return w.bytes
+              }
+
+              fun inspect(ctx: Context, key: String): Info {
+                  try {
+                      val bytes = decode(key) ?: return Info(false, "Invalid key format. Use the XXXX-XXXX-XXXX-XXXX format.", "", "")
+                      val r = BitReader(bytes)
+                      val ver = r.get(4)
+                      val expDays = r.get(14)
+                      val dev = ByteArray(4)
+                      for (i in 0 until 4) dev[i] = r.get(8).toByte()
+                      val tag = r.get(30)
+                      if (ver != 1) return Info(false, "This key is not valid.", "", "")
+                      val head = bytes.copyOfRange(0, 7)
+                      head[6] = (head[6].toInt() and 0xC0).toByte()
+                      val expect = BitReader(hmac(head)).get(30)
+                      if (expect != tag) return Info(false, "This key is not genuine.", "", "")
+                      val universal = dev.all { it.toInt() == 0 }
+                      if (!universal && !dev.contentEquals(deviceHash(ctx))) {
+                          return Info(false, "This key belongs to another phone.", "", "")
+                      }
+                      if (expDays == LIFETIME) return Info(true, "OK", "", "0")
+                      val expStr = LocalDate.parse(EPOCH).plusDays(expDays.toLong()).format(DateTimeFormatter.ofPattern("yyyyMMdd"))
+                      if (today() > expStr) return Info(false, "This key has expired.", "", expStr)
+                      return Info(true, "OK", "", expStr)
+                  } catch (e: Exception) {
+                      return Info(false, "Key could not be verified.", "", "")
+                  }
+              }
+
+              private fun prefs(ctx: Context) = ctx.getSharedPreferences("lic", Context.MODE_PRIVATE)
+
+              fun activate(ctx: Context, key: String): Info {
+                  val i = inspect(ctx, key)
+                  if (i.ok) prefs(ctx).edit().putString("key", key.trim()).apply()
+                  return i
+              }
+
               fun current(ctx: Context): Info {
-                  val status = Subscription.load(ctx) ?: return Info(false, "No server-verified license is active", "", "")
-                  if (Subscription.phase(ctx) != "active" || status.paidUntil <= Subscription.nowMs(ctx, status)) {
-                      return Info(false, "No active license", "", "")
-                  }
-                  val expiry = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(status.paidUntil))
-                  return Info(true, "OK", Subscription.planTitle(status.planId), expiry)
+                  val p = prefs(ctx)
+                  val key = p.getString("key", "") ?: ""
+                  if (key.isEmpty()) return Info(false, "No license is activated", "", "")
+                  val t = today()
+                  val seen = p.getString("seen", "") ?: ""
+                  if (seen.isNotEmpty() && t < seen) return Info(false, "Phone date looks incorrect", "", "")
+                  val i = inspect(ctx, key)
+                  if (i.ok && t > seen) p.edit().putString("seen", t).apply()
+                  return i
               }
-          
-              fun isValid(ctx: Context): Boolean = Subscription.phase(ctx) == "active"
-          
-              private object MessageDigestHolder {
-                  fun sha256(value: String): String {
-                      val bytes = java.security.MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-                      return buildString(bytes.size * 2) { for (b in bytes) append(String.format(Locale.US, "%02X", b)) }
-                  }
-              }
+
+              fun isValid(ctx: Context): Boolean = current(ctx).ok
           }
           EOF
 
@@ -11922,24 +12010,6 @@ jobs:
                   }
               }
 
-              fun activateLicense(ctx: Context, licenseKey: String, done: (Boolean, String) -> Unit) {
-                  val app = ctx.applicationContext
-                  if (!Config.apiReady()) { done(false, "License server is not configured"); return }
-                  // Ensure this phone has a server account before redeeming a voucher.
-                  refresh(app) { sessionOk, sessionMessage ->
-                      if (!sessionOk) {
-                          done(false, sessionMessage)
-                      } else {
-                          bg {
-                              val j = call(app, "POST", "/v1/license/activate", JSONObject().put("key", licenseKey.trim()))
-                              val ok = j != null && j.optInt("_http") == 200 && applySigned(app, j.optJSONObject("status"))
-                              val msg = if (ok) j?.optString("message", "License activated successfully.") ?: "License activated successfully." else errorOf(j, "Could not activate this license key")
-                              ui { done(ok, msg) }
-                          }
-                      }
-                  }
-              }
-
               fun checkout(ctx: Context, planId: String, done: (Checkout?, String) -> Unit) {
                   val app = ctx.applicationContext
                   bg {
@@ -12086,35 +12156,6 @@ jobs:
 
           base64 -d app/keystore.b64 > app/fixed.keystore
 
-
-      - name: Configure AutoPluse license server
-        env:
-          AUTOPLUSE_API_BASE: ${{ vars.AUTOPLUSE_API_BASE }}
-          AUTOPLUSE_STATUS_PUBLIC_KEY: ${{ vars.AUTOPLUSE_STATUS_PUBLIC_KEY }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import re
-          from pathlib import Path
-          from urllib.parse import urlparse
-
-          api_base = os.environ.get("AUTOPLUSE_API_BASE", "").strip().rstrip("/")
-          public_key = re.sub(r"\s+", "", os.environ.get("AUTOPLUSE_STATUS_PUBLIC_KEY", ""))
-          parsed = urlparse(api_base)
-          if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
-              raise SystemExit("Missing or invalid GitHub Actions Variable AUTOPLUSE_API_BASE. Set it to your Railway HTTPS origin.")
-          if not public_key or not re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", public_key):
-              raise SystemExit("Missing or invalid GitHub Actions Variable AUTOPLUSE_STATUS_PUBLIC_KEY. Paste the Base64 public key from Railway logs.")
-          config = Path("app/src/main/java/com/example/autoclicker/Config.kt")
-          text = config.read_text()
-          text, api_count = re.subn(r'const val API_BASE = ""', "const val API_BASE = " + json.dumps(api_base), text)
-          text, key_count = re.subn(r'const val STATUS_PUBLIC_KEY = ""', "const val STATUS_PUBLIC_KEY = " + json.dumps(public_key), text)
-          if api_count != 1 or key_count != 1:
-              raise SystemExit("Could not find expected API_BASE / STATUS_PUBLIC_KEY in Config.kt.")
-          config.write_text(text)
-          print("AutoPluse license server settings injected successfully; public key value hidden.")
-          PY
 
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
