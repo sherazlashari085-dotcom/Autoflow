@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 13
-                  versionName = "2.2"
+                  versionCode = 17
+                  versionName = "2.6"
               }
 
               compileOptions {
@@ -146,6 +146,18 @@ jobs:
                           android:name="android.accessibilityservice"
                           android:resource="@xml/accessibility_service_config" />
                   </service>
+
+                  <receiver
+                      android:name=".TapXWidget"
+                      android:exported="true"
+                      android:label="TapX">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/tapx_widget_info" />
+                  </receiver>
               </application>
           </manifest>
           EOF
@@ -325,6 +337,78 @@ jobs:
           EOF
           base64 -d app/src/main/res/drawable-nodpi/floating_btn.b64 > app/src/main/res/drawable-nodpi/floating_btn.png
           rm app/src/main/res/drawable-nodpi/floating_btn.b64
+          mkdir -p app/src/main/res/layout
+          cat > app/src/main/res/layout/tapx_widget.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/widget_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:gravity="center"
+              android:padding="12dp"
+              android:background="#150F33">
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="TapX"
+                  android:textColor="#F15BFF"
+                  android:textSize="20sp"
+                  android:textStyle="bold|italic" />
+              <TextView
+                  android:id="@+id/widget_count"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="Aaj: 0 actions"
+                  android:textColor="#FFFFFF"
+                  android:textSize="14sp" />
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/res/xml/tapx_widget_info.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="110dp"
+              android:minHeight="60dp"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/tapx_widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen" />
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/tapx/TapXWidget.kt << 'EOF'
+          package com.sheraxkhan.tapx
+
+          import android.app.PendingIntent
+          import android.appwidget.AppWidgetManager
+          import android.appwidget.AppWidgetProvider
+          import android.content.Context
+          import android.content.Intent
+          import android.widget.RemoteViews
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
+
+          class TapXWidget : AppWidgetProvider() {
+              override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+                  val prefs = context.getSharedPreferences("ac", Context.MODE_PRIVATE)
+                  val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+                  val count = prefs.getInt("stats_day_" + day, 0)
+                  for (id in ids) {
+                      val views = RemoteViews(context.packageName, R.layout.tapx_widget)
+                      views.setTextViewText(R.id.widget_count, "Aaj: " + count + " actions")
+                      val intent = Intent(context, MainActivity::class.java)
+                      val pending = PendingIntent.getActivity(
+                          context, 0, intent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      views.setOnClickPendingIntent(R.id.widget_root, pending)
+                      manager.updateAppWidget(id, views)
+                  }
+              }
+          }
+          EOF
+
           cat > app/src/main/java/com/sheraxkhan/tapx/MainActivity.kt << 'EOF'
           package com.sheraxkhan.tapx
 
@@ -403,16 +487,25 @@ jobs:
                   }
               }
 
-              // Theme: TapX Premium Neon - purple/magenta on deep violet-black, logo se match
-              private val cBg: Int get() = col(if (isLight()) "#F6F1FF" else "#070514")
-              private val cBg2: Int get() = col(if (isLight()) "#EBE2FC" else "#0E0A24")
-              private val cCard: Int get() = col(if (isLight()) "#FFFFFF" else "#150F33")
-              private val cBorder: Int get() = col(if (isLight()) "#DCCFF5" else "#35246E")
-              private val cAccent: Int get() = col("#8B2FFF")
-              private val cCyan: Int get() = col(if (isLight()) "#7C2DDE" else "#F15BFF")
-              private val cPurple: Int get() = col("#6D28FF")
-              private val cAccentDim: Int get() = col(if (isLight()) "#F1E8FF" else "#24104A")
-              private val cAccentText: Int get() = col(if (isLight()) "#7C2DDE" else "#F15BFF")
+              // Multiple themes: mood ke hisaab se rang badlein (Settings se)
+              // [bg, bg2, card, border, accent, bright, purple, accentDim, grad1, grad2, grad3]
+              private fun pal(): Array<String> = when (prefs.getString("palette", "neon")) {
+                  "ocean" -> arrayOf("#04121F", "#082238", "#0A2742", "#164E73", "#0284C7", "#38BDF8", "#0369A1", "#0C3552", "#38BDF8", "#0284C7", "#22D3EE")
+                  "emerald" -> arrayOf("#04150E", "#08261A", "#0A2E20", "#14532D", "#059669", "#34D399", "#047857", "#0B3D2A", "#34D399", "#059669", "#A3E635")
+                  "sunset" -> arrayOf("#1A0A05", "#2B1208", "#33170B", "#7C2D12", "#EA580C", "#FB923C", "#C2410C", "#431407", "#FBBF24", "#F97316", "#EF4444")
+                  "rose" -> arrayOf("#1A0512", "#2B0A1E", "#330F24", "#831843", "#DB2777", "#F472B6", "#BE185D", "#500724", "#F472B6", "#DB2777", "#FB7185")
+                  "gold" -> arrayOf("#171106", "#261B08", "#2E210B", "#713F12", "#D97706", "#FBBF24", "#B45309", "#422006", "#FDE68A", "#F59E0B", "#F97316")
+                  else -> arrayOf("#070514", "#0E0A24", "#150F33", "#35246E", "#8B2FFF", "#F15BFF", "#6D28FF", "#24104A", "#B44DFF", "#7C3AED", "#FF2E9E")
+              }
+              private val cBg: Int get() = col(if (isLight()) "#F6F1FF" else pal()[0])
+              private val cBg2: Int get() = col(if (isLight()) "#EBE2FC" else pal()[1])
+              private val cCard: Int get() = col(if (isLight()) "#FFFFFF" else pal()[2])
+              private val cBorder: Int get() = col(if (isLight()) "#DCCFF5" else pal()[3])
+              private val cAccent: Int get() = col(pal()[4])
+              private val cCyan: Int get() = col(pal()[5])
+              private val cPurple: Int get() = col(pal()[6])
+              private val cAccentDim: Int get() = col(if (isLight()) "#F1E8FF" else pal()[7])
+              private val cAccentText: Int get() = col(pal()[5])
               private val cText: Int get() = col(if (isLight()) "#1B1035" else "#F5F0FF")
               private val cMuted: Int get() = col(if (isLight()) "#6B5B92" else "#B3A6D9")
               private val cOrange: Int get() = col("#F59E0B")
@@ -449,6 +542,7 @@ jobs:
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   prefs = getSharedPreferences("ac", MODE_PRIVATE)
+                  if (!prefs.contains("dailyCap")) prefs.edit().putInt("dailyCap", 200).apply()
                   migrateDailyStats()
                   window.statusBarColor = cBg
                   window.navigationBarColor = cBg
@@ -456,7 +550,11 @@ jobs:
                   uiHandler.postDelayed({
                       if (!splashDone) {
                           splashDone = true
-                          if (screen == "splash") nav("home")
+                          if (screen == "splash") {
+                              if (!prefs.getBoolean("onboarded", false)) nav("onboarding") else nav("home")
+                          }
+                          checkPinLock()
+                          checkExpiryReminder()
                       }
                   }, 1000)
               }
@@ -484,9 +582,34 @@ jobs:
                       "follow", "unfollow", "permissions" -> nav("home")
                       "speed" -> nav("settings")
                       "license" -> nav("membership")
-                      "support", "about", "privacy", "terms" -> nav("settings")
+                      "support", "about", "privacy", "terms", "guide", "referral", "backup", "whitelist" -> nav("settings")
                       "status", "membership", "settings" -> nav("home")
                       else -> super.onBackPressed()
+                  }
+              }
+
+              // License khatam hone se pehle / trial ke aakhri din yaad dilao
+              private fun checkExpiryReminder() {
+                  try {
+                      val today = SimpleDateFormat("yyyyMMdd", Locale.US).format(java.util.Date())
+                      if (prefs.getString("lastRemindDay", "") == today) return
+                      val lic = License.current(this)
+                      val msg: String? = when {
+                          lic.ok && lic.expiry != "0" && daysLeft(lic) in 0..3 ->
+                              "Your TapX license ends in " + daysLeft(lic) + " day(s). Renew now so your work does not stop."
+                          !lic.ok && Access.trialRemaining(this) == 1 ->
+                              "Your free trial ends tomorrow. Buy a plan now to keep using TapX without stopping."
+                          else -> null
+                      }
+                      if (msg == null) return
+                      prefs.edit().putString("lastRemindDay", today).apply()
+                      AlertDialog.Builder(this)
+                          .setTitle("TapX Reminder")
+                          .setMessage(msg)
+                          .setPositiveButton("Buy / Renew") { _, _ -> nav("membership") }
+                          .setNegativeButton("Later", null)
+                          .show()
+                  } catch (e: Exception) {
                   }
               }
 
@@ -535,7 +658,7 @@ jobs:
               private fun neonShape(radiusDp: Int): GradientDrawable {
                   val g = GradientDrawable(
                       GradientDrawable.Orientation.LEFT_RIGHT,
-                      intArrayOf(col("#B44DFF"), col("#7C3AED"), col("#FF2E9E"))
+                      intArrayOf(col(pal()[8]), col(pal()[9]), col(pal()[10]))
                   )
                   g.cornerRadius = dp(radiusDp).toFloat()
                   return g
@@ -544,7 +667,7 @@ jobs:
               private fun circleNeon(): GradientDrawable {
                   val g = GradientDrawable(
                       GradientDrawable.Orientation.TL_BR,
-                      intArrayOf(col("#B44DFF"), col("#7C3AED"), col("#FF2E9E"))
+                      intArrayOf(col(pal()[8]), col(pal()[9]), col(pal()[10]))
                   )
                   g.shape = GradientDrawable.OVAL
                   return g
@@ -553,7 +676,7 @@ jobs:
               private fun tv(text: String, size: Float, color: Int, bold: Boolean): TextView {
                   val t = TextView(this)
                   t.text = text
-                  t.textSize = size
+                  t.textSize = size * if (prefs.getBoolean("fontBig", false)) 1.18f else 1f
                   t.setTextColor(color)
                   if (bold) t.typeface = Typeface.DEFAULT_BOLD
                   return t
@@ -604,7 +727,7 @@ jobs:
                   val g = GradientDrawable(
                       GradientDrawable.Orientation.LEFT_RIGHT,
                       if (isLight()) intArrayOf(col("#F1E8FF"), col("#FFE8F7"))
-                      else intArrayOf(col("#24104A"), col("#3A0F3D"))
+                      else intArrayOf(cAccentDim, cBg2)
                   )
                   g.cornerRadius = dp(22).toFloat()
                   g.setStroke(dp(2), cCyan)
@@ -991,6 +1114,8 @@ jobs:
                   msg += if (plan.startsWith("Hello")) plan + "\n"
                   else "Hello! I want to subscribe to TapX.\nPlan: " + plan + "\n"
                   msg += "My Device ID: " + License.deviceId(this) + "\n"
+                  val disc = prefs.getString("discountCode", "") ?: ""
+                  if (disc.isNotEmpty() && !plan.startsWith("Hello")) msg += "Discount code: " + disc + "\n"
                   if (paid) msg += "I have made the payment and attached the screenshot in this chat.\n"
                   if (!plan.startsWith("Hello")) msg += "Please send me the license key."
                   try {
@@ -1018,7 +1143,7 @@ jobs:
                   shell.background = GradientDrawable(
                       GradientDrawable.Orientation.TL_BR,
                       if (isLight()) intArrayOf(col("#F6F1FF"), col("#EBE2FC"), col("#F6F1FF"))
-                      else intArrayOf(col("#070514"), col("#160A38"), col("#070514"))
+                      else intArrayOf(cBg, cBg2, cBg)
                   )
                   val scroll = ScrollView(this)
                   scroll.setBackgroundColor(Color.TRANSPARENT)
@@ -1037,6 +1162,11 @@ jobs:
                       "license" -> licenseScreen(root)
                       "permissions" -> permissionsScreen(root)
                       "support" -> supportScreen(root)
+                      "guide" -> guideScreen(root)
+                      "onboarding" -> onboardingScreen(root)
+                      "whitelist" -> whitelistScreen(root)
+                      "referral" -> referralScreen(root)
+                      "backup" -> backupScreen(root)
                       "about" -> aboutScreen(root)
                       "privacy" -> legalScreen(root, true)
                       "terms" -> legalScreen(root, false)
@@ -2214,6 +2344,28 @@ jobs:
                   graph.addView(selLabel)
                   root.addView(graph, lp(MATCH, WRAP, 0f, 12))
 
+                  val badges = card()
+                  badges.addView(titleTv("Badges"))
+                  val totalAll = totalFollowed() + totalUnfollowed()
+                  val badgeLines = listOf(
+                      (if (totalAll >= 100) "\uD83C\uDFC6" else "\uD83D\uDD12") + " 100 actions" + if (totalAll >= 100) " - mukammal" else " (" + totalAll + "/100)",
+                      (if (totalAll >= 1000) "\uD83C\uDFC6" else "\uD83D\uDD12") + " 1,000 actions" + if (totalAll >= 1000) " - mukammal" else " (" + totalAll + "/1000)",
+                      (if (totalAll >= 10000) "\uD83C\uDFC6" else "\uD83D\uDD12") + " 10,000 actions" + if (totalAll >= 10000) " - mukammal" else " (" + totalAll + "/10000)"
+                  )
+                  for (b in badgeLines) badges.addView(subTv(b))
+                  val shareBtn2 = gradBtn("Report Share karein", cAccent) {
+                      val report = "TapX Report\nAaj: " + dayTotal(0) + " actions\nTotal Followed: " + totalFollowed() +
+                          "\nTotal Unfollowed: " + totalUnfollowed() + "\n- TapX by Sheraz Lashari"
+                      val send = Intent(Intent.ACTION_SEND)
+                      send.type = "text/plain"
+                      send.putExtra(Intent.EXTRA_TEXT, report)
+                      startActivity(Intent.createChooser(send, "Report share karein"))
+                  }
+                  val shp = lp(MATCH, WRAP, 0f, 0)
+                  shp.topMargin = dp(12)
+                  badges.addView(shareBtn2, shp)
+                  root.addView(badges, lp(MATCH, WRAP, 0f, 12))
+
                   val hist = card()
                   hist.addView(titleTv("Automation History"))
                   val lines = historyLines()
@@ -2334,6 +2486,35 @@ jobs:
                       ) { askReference("Yearly Member - 1 Year (Rs 4,500)") },
                       lp(MATCH, WRAP, 0f, 12)
                   )
+
+                  // Discount code
+                  val discCard = card()
+                  discCard.addView(titleTv("Discount Code"))
+                  val discNow = prefs.getString("discountCode", "") ?: ""
+                  discCard.addView(subTv(if (discNow.isEmpty()) "Agar aap ke paas discount code hai to yahan likhein." else "Code lag gaya hai: " + discNow + " - Buy dabane par WhatsApp message mein khud likha jayega."))
+                  val discBtn = gradBtn(if (discNow.isEmpty()) "Code Lagayein" else "Code Badlein", cAccent) {
+                      val input = EditText(this)
+                      input.hint = "Maslan EID50"
+                      AlertDialog.Builder(this)
+                          .setTitle("Discount Code")
+                          .setView(input)
+                          .setPositiveButton("Lagayein") { _, _ ->
+                              val code = input.text.toString().trim().uppercase()
+                              if (code.isEmpty()) {
+                                  prefs.edit().remove("discountCode").apply()
+                              } else {
+                                  prefs.edit().putString("discountCode", code).apply()
+                                  toast("Discount code lag gaya: " + code)
+                              }
+                              render()
+                          }
+                          .setNegativeButton("Cancel", null)
+                          .show()
+                  }
+                  val dbp = lp(MATCH, WRAP, 0f, 0)
+                  dbp.topMargin = dp(10)
+                  discCard.addView(discBtn, dbp)
+                  root.addView(discCard, lp(MATCH, WRAP, 0f, 12))
 
                   val free = card()
                   free.addView(titleTv("Free Trial"))
@@ -2557,6 +2738,23 @@ jobs:
                       prefs.edit().putString("theme", sel.lowercase()).apply()
                       render()
                   })
+                  val palName = when (prefs.getString("palette", "neon")) {
+                      "ocean" -> "Ocean"; "emerald" -> "Emerald"; "sunset" -> "Sunset"
+                      "rose" -> "Rose"; "gold" -> "Gold"; else -> "Neon"
+                  }
+                  themeCard.addView(subTv("Theme Colour (mood ke hisaab se)"))
+                  val tsp2 = View(this)
+                  themeCard.addView(tsp2, LinearLayout.LayoutParams(MATCH, dp(8)))
+                  themeCard.addView(chipRow(listOf("Neon", "Ocean", "Emerald"), palName) { sel ->
+                      prefs.edit().putString("palette", sel.lowercase()).apply()
+                      render()
+                  })
+                  val tsp3 = View(this)
+                  themeCard.addView(tsp3, LinearLayout.LayoutParams(MATCH, dp(8)))
+                  themeCard.addView(chipRow(listOf("Sunset", "Rose", "Gold"), palName) { sel ->
+                      prefs.edit().putString("palette", sel.lowercase()).apply()
+                      render()
+                  })
                   root.addView(themeCard, lp(MATCH, WRAP, 0f, 12))
 
                   root.addView(tv("Automation Settings", 15f, cCyan, true), lp(MATCH, WRAP, 0f, 8))
@@ -2565,6 +2763,7 @@ jobs:
                   tog.addView(switchRow("Sound Alerts", "beep", true))
                   tog.addView(switchRow("Floating Button", "floating", true))
                   tog.addView(switchRow("Volume-Key Emergency Stop", "volStop", true))
+                  tog.addView(switchRow("Safe Mode (account protection)", "safeMode", true))
                   root.addView(tog, lp(MATCH, WRAP, 0f, 12))
 
                   val daily = card()
@@ -2609,9 +2808,240 @@ jobs:
                   }
                   root.addView(updCard, lp(MATCH, WRAP, 0f, 10))
                   root.addView(linkCard("\u2706", "WhatsApp Support", "03458017143") { nav("support") }, lp(MATCH, WRAP, 0f, 10))
+                  root.addView(linkCard("\u2B50", "Whitelist (VIP)", "In ko kabhi unfollow na kare") { nav("whitelist") }, lp(MATCH, WRAP, 0f, 10))
+                  val schedCard = card()
+                  schedCard.addView(titleTv("Schedule Timer"))
+                  schedCard.addView(subTv("Play dabane ke kitni der baad kaam khud shuru ho"))
+                  val ssp = View(this)
+                  schedCard.addView(ssp, LinearLayout.LayoutParams(MATCH, dp(8)))
+                  val delayNow = when (prefs.getInt("delayMin", 0)) { 15 -> "15 min"; 30 -> "30 min"; 60 -> "60 min"; else -> "Off" }
+                  schedCard.addView(chipRow(listOf("Off", "15 min", "30 min", "60 min"), delayNow) { sel ->
+                      val mins = sel.substringBefore(" ").toIntOrNull() ?: 0
+                      prefs.edit().putInt("delayMin", mins).apply()
+                      toast(if (mins == 0) "Schedule band" else "Kaam " + mins + " minute baad shuru hoga")
+                  })
+                  root.addView(schedCard, lp(MATCH, WRAP, 0f, 10))
+                  root.addView(linkCard("\uD83D\uDD10", "PIN Lock", if ((prefs.getString("pinCode", "") ?: "").isEmpty()) "Band hai" else "ON hai") {
+                      val input = EditText(this)
+                      input.hint = "4 digit PIN (khali = band)"
+                      input.inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                      AlertDialog.Builder(this)
+                          .setTitle("PIN Lock")
+                          .setView(input)
+                          .setPositiveButton("Save") { _, _ ->
+                              val pin = input.text.toString().trim()
+                              if (pin.isEmpty()) {
+                                  prefs.edit().remove("pinCode").apply()
+                                  toast("PIN lock band ho gaya")
+                              } else if (pin.length == 4) {
+                                  prefs.edit().putString("pinCode", pin).apply()
+                                  toast("PIN lock ON ho gaya")
+                              } else {
+                                  toast("PIN 4 digit ka hona chahiye")
+                              }
+                              render()
+                          }
+                          .setNegativeButton("Cancel", null)
+                          .show()
+                  }, lp(MATCH, WRAP, 0f, 10))
+                  root.addView(linkCard("\uD83D\uDCD6", "User Guide", "Follow / Unfollow ka tareeqa") { nav("guide") }, lp(MATCH, WRAP, 0f, 10))
+                  root.addView(linkCard("\uD83C\uDF81", "Refer & Earn", "Dost ko bhejein, bonus lein") { nav("referral") }, lp(MATCH, WRAP, 0f, 10))
+                  root.addView(linkCard("\uD83D\uDCBE", "Backup / Restore", "Settings mehfooz karein") { nav("backup") }, lp(MATCH, WRAP, 0f, 10))
+                  root.addView(linkCard("\u26A0", "Report a Problem", "Masla WhatsApp par bhejein") {
+                      openWhatsApp("Hello, I have a problem in TapX.\nVersion: " + appVersionName() + "\nMode: " + (prefs.getString("wf", "follow") ?: "follow"))
+                  }, lp(MATCH, WRAP, 0f, 10))
+                  val fontCard = card()
+                  fontCard.addView(titleTv("Font Size"))
+                  val fsp2 = View(this)
+                  fontCard.addView(fsp2, LinearLayout.LayoutParams(MATCH, dp(8)))
+                  fontCard.addView(chipRow(listOf("Normal", "Bara"), if (prefs.getBoolean("fontBig", false)) "Bara" else "Normal") { sel ->
+                      prefs.edit().putBoolean("fontBig", sel == "Bara").apply()
+                      render()
+                  })
+                  root.addView(fontCard, lp(MATCH, WRAP, 0f, 10))
                   root.addView(linkCard("\u24D8", "About", "TapX \u2022 Sheraz Lashari") { nav("about") }, lp(MATCH, WRAP, 0f, 10))
                   root.addView(linkCard("\u00A7", "Privacy Policy", "") { nav("privacy") }, lp(MATCH, WRAP, 0f, 10))
                   root.addView(linkCard("\u00A7", "Terms and Conditions", "Refund policy included") { nav("terms") }, lp(MATCH, WRAP, 0f, 0))
+              }
+
+              private fun checkPinLock() {
+                  val pin = prefs.getString("pinCode", "") ?: ""
+                  if (pin.isEmpty()) return
+                  val input = EditText(this)
+                  input.hint = "PIN likhein"
+                  input.inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                  val dlg = AlertDialog.Builder(this)
+                      .setTitle("TapX Locked")
+                      .setMessage("App kholne ke liye PIN likhein")
+                      .setView(input)
+                      .setCancelable(false)
+                      .setPositiveButton("Kholein") { _, _ ->
+                          if (input.text.toString() != pin) {
+                              toast("PIN ghalat hai")
+                              finish()
+                          }
+                      }
+                      .create()
+                  dlg.show()
+              }
+
+              // ---------- ONBOARDING ----------
+              private fun onboardingScreen(root: LinearLayout) {
+                  root.addView(wordmark(40f), lp(MATCH, WRAP, 0f, 8))
+                  val sub = tv("TikTok Follow / Unfollow auto karein", 15f, cMuted, false)
+                  sub.gravity = Gravity.CENTER
+                  root.addView(sub, lp(MATCH, WRAP, 0f, 16))
+                  val steps = listOf(
+                      "1. Accessibility ON karein" to "Start Service dabane par app khud bata degi kahan ON karna hai.",
+                      "2. Follow ya Unfollow chunein" to "Home screen par mode select karein, TikTok khulega.",
+                      "3. List khol kar Play dabayein" to "Floating panel mein Play dabate hi kaam shuru. 1 week free trial hai, koi card nahi chahiye."
+                  )
+                  for ((title, body) in steps) {
+                      val c = card()
+                      c.addView(titleTv(title))
+                      c.addView(subTv(body))
+                      root.addView(c, lp(MATCH, WRAP, 0f, 10))
+                  }
+                  val startBtn2 = gradBtn("Shuru Karein") {
+                      prefs.edit().putBoolean("onboarded", true).apply()
+                      nav("home")
+                  }
+                  root.addView(startBtn2, lp(MATCH, WRAP, 0f, 6))
+              }
+
+              // ---------- WHITELIST ----------
+              private fun whitelistScreen(root: LinearLayout) {
+                  screenHeader(root, "Whitelist (VIP)", "settings")
+                  val c = card()
+                  c.addView(titleTv("Kabhi Unfollow Na Karein"))
+                  c.addView(subTv("Har line mein aik username likhein (baghair @ ke). In logon ko TapX kabhi unfollow nahi karega."))
+                  val input = EditText(this)
+                  input.setText(prefs.getString("whitelist", "") ?: "")
+                  input.hint = "username1\nusername2"
+                  input.minLines = 5
+                  input.gravity = Gravity.TOP
+                  val ip = lp(MATCH, WRAP, 0f, 0)
+                  ip.topMargin = dp(10)
+                  c.addView(input, ip)
+                  val saveBtn = gradBtn("Save Karein") {
+                      val clean = input.text.toString().lines()
+                          .map { it.trim().removePrefix("@").lowercase() }
+                          .filter { it.isNotEmpty() }
+                          .distinct()
+                          .joinToString("\n")
+                      prefs.edit().putString("whitelist", clean).apply()
+                      toast("Whitelist save ho gayi (" + clean.lines().count { it.isNotEmpty() } + " log)")
+                  }
+                  val sbp = lp(MATCH, WRAP, 0f, 0)
+                  sbp.topMargin = dp(12)
+                  c.addView(saveBtn, sbp)
+                  root.addView(c, lp(MATCH, WRAP, 0f, 12))
+              }
+
+              // ---------- GUIDE ----------
+              private fun guideScreen(root: LinearLayout) {
+                  screenHeader(root, "User Guide", "settings")
+                  val steps = listOf(
+                      "1. Accessibility ON karein" to "Home par Start Service dabayein. Agar Accessibility band ho to app khud Permissions screen par le jayegi, wahan TapX ko ON karein.",
+                      "2. Follow kaise karein" to "Home par Follow select karein, Targeted App chunein, Start Service dabayein. TikTok khulega. Followers ya Suggested list khol kar floating panel mein Play dabayein.",
+                      "3. Unfollow kaise karein" to "Home par Unfollow select karein. Both = Following + Friends dono, Following = sirf Following, Friends = sirf Friends. Phir apni Following list khol kar panel mein Play dabayein.",
+                      "4. Non-followers unfollow" to "Pehle Scan Followers dabayein, apni Followers list khol kar panel mein Play dabayein. Scan mukammal ho to Following list khol kar Unfollow chalayeinn - sirf woh log unfollow honge jo aap ko follow nahi karte.",
+                      "5. Panel ke buttons" to "Cross = panel band, Minimize = TapX icon ban jayega, Play = start, Pause = rokein, Stop = band, Bijli wala button = speed. Count ke neeche speed likhi hoti hai.",
+                      "6. Account safety" to "Safe Mode ON rakhein aur roz ki had (Daily Limit) se zyada na chalayeinn. TikTok zyada tez actions par account restrict kar sakta hai."
+                  )
+                  for ((title, body) in steps) {
+                      val c = card()
+                      c.addView(titleTv(title))
+                      c.addView(subTv(body))
+                      root.addView(c, lp(MATCH, WRAP, 0f, 10))
+                  }
+              }
+
+              // ---------- REFERRAL ----------
+              private fun referralScreen(root: LinearLayout) {
+                  screenHeader(root, "Refer & Earn", "settings")
+                  val c = card()
+                  c.gravity = Gravity.CENTER_HORIZONTAL
+                  c.addView(tv("\uD83C\uDF81", 48f, cText, false))
+                  val head = tv("Dost ko TapX bhejein", 20f, cText, true)
+                  head.gravity = Gravity.CENTER
+                  head.setPadding(0, dp(10), 0, 0)
+                  c.addView(head)
+                  val desc = subTv("Apna referral code dost ko bhejein. Jab woh plan khareede to usay kahein ke WhatsApp par aap ka code likhe - aap ko bonus din milenge.")
+                  desc.gravity = Gravity.CENTER
+                  c.addView(desc)
+                  val code = tv("REF-" + License.deviceId(this).replace("-", ""), 20f, cCyan, true)
+                  code.gravity = Gravity.CENTER
+                  code.setPadding(0, dp(14), 0, dp(14))
+                  c.addView(code)
+                  val shareBtn = gradBtn("WhatsApp par Share karein", cWhatsApp) {
+                      val msg = "TapX app try karo - TikTok Follow/Unfollow auto ho jata hai. 1 week free trial hai. Mera referral code: REF-" +
+                          License.deviceId(this).replace("-", "") + " - plan lete waqt ye code seller ko batana."
+                      try {
+                          startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=" + Uri.encode(msg))))
+                      } catch (e: Exception) {
+                          toast("WhatsApp could not be opened")
+                      }
+                  }
+                  c.addView(shareBtn, lp(MATCH, WRAP, 0f, 0))
+                  root.addView(c, lp(MATCH, WRAP, 0f, 12))
+              }
+
+              // ---------- BACKUP ----------
+              private fun backupKeys() = listOf("theme", "palette", "safeMode", "dailyCap", "speed", "fontBig", "notif", "beep", "volStop", "ufT", "nfMode", "followMax", "unfollowMax")
+
+              private fun backupScreen(root: LinearLayout) {
+                  screenHeader(root, "Backup / Restore", "settings")
+                  val c = card()
+                  c.addView(titleTv("Settings Backup"))
+                  c.addView(subTv("Backup code copy karke mehfooz jagah rakh lein. Naye phone par yehi code Restore mein likhein, saari settings wapas aa jayengi."))
+                  val exportBtn = gradBtn("Backup Code Copy karein", cAccent) {
+                      val lines = backupKeys().map { k ->
+                          val v = prefs.all[k]
+                          k + "=" + (v?.toString() ?: "")
+                      }
+                      val code = android.util.Base64.encodeToString(lines.joinToString("\n").toByteArray(), android.util.Base64.NO_WRAP)
+                      val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                      cm.setPrimaryClip(android.content.ClipData.newPlainText("TapX Backup", code))
+                      toast("Backup code copy ho gaya")
+                  }
+                  val ebp = lp(MATCH, WRAP, 0f, 0)
+                  ebp.topMargin = dp(12)
+                  c.addView(exportBtn, ebp)
+                  val restoreBtn = gradBtn("Restore karein", cWhatsApp) {
+                      val input = EditText(this)
+                      input.hint = "Backup code yahan likhein"
+                      AlertDialog.Builder(this)
+                          .setTitle("Restore Settings")
+                          .setView(input)
+                          .setPositiveButton("Restore") { _, _ ->
+                              try {
+                                  val text = String(android.util.Base64.decode(input.text.toString().trim(), android.util.Base64.NO_WRAP))
+                                  val e = prefs.edit()
+                                  for (line in text.split("\n")) {
+                                      val parts = line.split("=", limit = 2)
+                                      if (parts.size != 2 || parts[0] !in backupKeys()) continue
+                                      val v = parts[1]
+                                      when {
+                                          v == "true" || v == "false" -> e.putBoolean(parts[0], v == "true")
+                                          v.toIntOrNull() != null -> e.putInt(parts[0], v.toInt())
+                                          v.isNotEmpty() -> e.putString(parts[0], v)
+                                      }
+                                  }
+                                  e.apply()
+                                  toast("Settings restore ho gayi")
+                                  render()
+                              } catch (ex: Exception) {
+                                  toast("Backup code ghalat hai")
+                              }
+                          }
+                          .setNegativeButton("Cancel", null)
+                          .show()
+                  }
+                  val rbp = lp(MATCH, WRAP, 0f, 0)
+                  rbp.topMargin = dp(10)
+                  c.addView(restoreBtn, rbp)
+                  root.addView(c, lp(MATCH, WRAP, 0f, 12))
               }
 
               // ---------- SUPPORT ----------
@@ -3089,6 +3519,7 @@ jobs:
               private lateinit var targetText: TextView
               private lateinit var speedText: TextView
               private var statusLabel: TextView? = null
+              private var speedLabel: TextView? = null
               private var playBtnRef: Button? = null
               private var countLabel: TextView? = null
               private var timerLabel: TextView? = null
@@ -3145,7 +3576,11 @@ jobs:
               // insaan jaisa andaaz: har round ka wait thora upar-neeche
               private fun settleJ(): Long {
                   val b = settle()
-                  return b * (85 + (0..45).random()) / 100
+                  var wait = b * (85 + (0..45).random()) / 100
+                  // Safe Mode: har round ke baad insaan jaisi random rukawat,
+                  // taake TikTok account restrict na kare
+                  if (prefs.getBoolean("safeMode", true)) wait += (400..1400).random().toLong()
+                  return wait
               }
 
               override fun onServiceConnected() {
@@ -3433,7 +3868,19 @@ jobs:
                   barWasRunning = running
                   if (tapCount != lastBarCount) {
                       lastBarCount = tapCount
-                      countLabel?.text = tapCount.toString()
+                      countLabel?.text = if (maxActions in 1..9999) tapCount.toString() + "/" + maxActions else tapCount.toString()
+                  }
+                  speedLabel?.text = (40 + speed * 20).toString() + "/min"
+                  // Play button ka rang halat batata hai: hara chal raha,
+                  // peela pause, neon ready
+                  playBtnRef?.let { pb ->
+                      if (!blocked) {
+                          when {
+                              running && paused -> paint(pb, "#D97706")
+                              running -> paint(pb, "#16A34A")
+                              else -> paintNeon(pb)
+                          }
+                      }
                   }
                   val timer = String.format("%02d:%02d", elapsedSecs / 60, elapsedSecs % 60)
                   if (timer != lastBarTimer) {
@@ -3521,6 +3968,14 @@ jobs:
                   val stopBtn = iconBtn("■", "#1E1145", "#FF5266", 15f)
                   stopBtn.setOnClickListener { if (running) toggle() }
                   root.addView(stopBtn, iconParams(48))
+                  val speedBtn = iconBtn("\u26A1", "#1E1145", "#F59E0B", 17f)
+                  speedBtn.setOnClickListener {
+                      speed = if (speed >= 10) 1 else speed + 1
+                      prefs.edit().putInt("speed", speed).apply()
+                      updateTexts()
+                      refreshBar()
+                  }
+                  root.addView(speedBtn, iconParams(44))
 
                   statusLabel = TextView(this)
                   statusLabel!!.setTextColor(Color.parseColor("#F15BFF"))
@@ -3532,9 +3987,16 @@ jobs:
                   countLabel!!.setTextColor(Color.WHITE)
                   countLabel!!.textSize = 26f
                   countLabel!!.setPadding(0, dp(8), 0, 0)
+                  countLabel!!.text = "0"
                   countLabel!!.gravity = Gravity.CENTER
                   countLabel!!.typeface = Typeface.DEFAULT_BOLD
                   root.addView(countLabel)
+                  speedLabel = TextView(this)
+                  speedLabel!!.setTextColor(Color.parseColor("#F59E0B"))
+                  speedLabel!!.textSize = 10f
+                  speedLabel!!.gravity = Gravity.CENTER
+                  speedLabel!!.typeface = Typeface.DEFAULT_BOLD
+                  root.addView(speedLabel)
                   val actLbl = TextView(this)
                   actLbl.text = "actions"
                   actLbl.setTextColor(Color.parseColor("#C4B5FD"))
@@ -3736,6 +4198,8 @@ jobs:
               // reads settings from the TapX dashboard and prepares the chosen workflow
               private fun applyWorkflow() {
                   speed = prefs.getInt("speed", speed)
+                  // Safe Mode mein speed had se zyada nahi hogi
+                  if (prefs.getBoolean("safeMode", true) && speed > 4) speed = 4
                   val wfRaw = prefs.getString("wf", "follow") ?: "follow"
                   val wf = if (wfRaw.startsWith("ig") || wfRaw == "like" || wfRaw == "unlike") "follow" else wfRaw
                   wfKey = wf
@@ -3782,6 +4246,42 @@ jobs:
                   updateTexts()
               }
 
+              private var shakeListener: android.hardware.SensorEventListener? = null
+              private fun startShakeStop() {
+                  try {
+                      val sm = getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager
+                      val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) ?: return
+                      var lastShake = 0L
+                      val listener = object : android.hardware.SensorEventListener {
+                          override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                              val x = e.values[0]; val y = e.values[1]; val z = e.values[2]
+                              val force = Math.sqrt((x * x + y * y + z * z).toDouble())
+                              val now = System.currentTimeMillis()
+                              if (force > 28 && now - lastShake > 1500) {
+                                  lastShake = now
+                                  if (running) {
+                                      toggle()
+                                      refreshBar()
+                                  }
+                              }
+                          }
+                          override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+                      }
+                      shakeListener = listener
+                      sm.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
+                  } catch (e: Exception) {
+                  }
+              }
+
+              private fun stopShakeStop() {
+                  try {
+                      val sm = getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager
+                      shakeListener?.let { sm.unregisterListener(it) }
+                  } catch (e: Exception) {
+                  }
+                  shakeListener = null
+              }
+
               private fun toggle() {
                   if (!running && licBlocked()) {
                       refuseDeactivated()
@@ -3809,6 +4309,7 @@ jobs:
                       val s = session
                       handler.postDelayed({ if (scanMode) scanRound(s) else round(s) }, 300)
                       startBarTicker()
+                      startShakeStop()
                   } else {
                       handler.removeCallbacksAndMessages(null)
                       hlHandler.removeCallbacks(barTicker)
@@ -3818,6 +4319,7 @@ jobs:
                       breakSession++
                       breakSecsLeft = 0
                       setMarkersTouchable(true)
+                      stopShakeStop()
                       startBtn.text = "START"
                       paintNeon(startBtn)
                   }
@@ -4747,6 +5249,17 @@ jobs:
                               val uname = if (r.width() > 0) rowUsername(r) else null
                               uname != null && uname !in nfFollowers
                           }
+                      }
+                  }
+                  // Whitelist (VIP): in logon ko kabhi unfollow nahi karna
+                  val whitelist = (prefs.getString("whitelist", "") ?: "")
+                      .lines().map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+                  if (whitelist.isNotEmpty()) {
+                      nodes = nodes.filter { n ->
+                          val r = Rect()
+                          try { n.getBoundsInScreen(r) } catch (e: Exception) { }
+                          val uname = if (r.width() > 0) rowUsername(r) else null
+                          uname == null || uname !in whitelist
                       }
                   }
                   detectBtn.text = "DETECT: " + nodes.size
