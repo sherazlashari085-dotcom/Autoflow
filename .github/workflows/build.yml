@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 12
-                  versionName = "2.1"
+                  versionCode = 13
+                  versionName = "2.2"
               }
 
               compileOptions {
@@ -3476,10 +3476,38 @@ jobs:
                   root.minimumWidth = dp(84)
                   root.gravity = Gravity.CENTER_HORIZONTAL
 
-                  // Icon bar: close, collapse, settings, play, pause, stop
+                  // Upar TapX ka naam
+                  val headRow = LinearLayout(this)
+                  headRow.orientation = LinearLayout.HORIZONTAL
+                  headRow.gravity = Gravity.CENTER
+                  val headTap = TextView(this)
+                  headTap.text = "Tap"
+                  headTap.textSize = 17f
+                  headTap.setTextColor(Color.WHITE)
+                  headTap.typeface = Typeface.create(Typeface.DEFAULT_BOLD, Typeface.ITALIC)
+                  headRow.addView(headTap)
+                  val headX = TextView(this)
+                  headX.text = "X"
+                  headX.textSize = 17f
+                  headX.setTextColor(Color.parseColor("#F15BFF"))
+                  headX.typeface = Typeface.create(Typeface.DEFAULT_BOLD, Typeface.ITALIC)
+                  headRow.addView(headX)
+                  root.addView(headRow)
+                  // Mode bhi nazar aye taake pata ho kya chal raha hai
+                  wfLabel = TextView(this)
+                  wfLabel.setTextColor(Color.parseColor("#C4B5FD"))
+                  wfLabel.textSize = 8f
+                  wfLabel.gravity = Gravity.CENTER
+                  wfLabel.setPadding(0, dp(1), 0, dp(4))
+                  root.addView(wfLabel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+                  // Cross, Minimize, Play, Pause, Stop, Count
                   val closeBtn = iconBtn("✕", "#1E1145", "#FF5266", 18f)
                   closeBtn.setOnClickListener { closePanel() }
-                  root.addView(closeBtn, iconParams(48))
+                  root.addView(closeBtn, iconParams(44))
+                  val minBtn = iconBtn("—", "#1E1145", "#F15BFF", 18f)
+                  minBtn.setOnClickListener { minimizePanel() }
+                  root.addView(minBtn, iconParams(44))
                   val playBtn = iconBtn("▶", "#7C3AED", "#FFFFFF", 20f)
                   paintNeon(playBtn)
                   playBtnRef = playBtn
@@ -3524,12 +3552,6 @@ jobs:
                   b.orientation = LinearLayout.VERTICAL
                   body = b
 
-                  wfLabel = TextView(this)
-                  wfLabel.setTextColor(Color.parseColor("#F15BFF"))
-                  wfLabel.textSize = 9f
-                  wfLabel.gravity = Gravity.CENTER
-                  wfLabel.setPadding(0, dp(2), 0, dp(4))
-                  b.addView(wfLabel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                   startBtn = smallButton("START")
                   paintNeon(startBtn)
                   startBtn.textSize = 10f
@@ -4097,15 +4119,15 @@ jobs:
               }
 
               private fun wfText(): String {
-                  if (scanMode) return "SCAN: open the Followers list"
+                  if (scanMode) return "SCAN"
                   val wfRaw = prefs.getString("wf", "follow") ?: "follow"
                   val wf = if (wfRaw.startsWith("ig") || wfRaw == "like" || wfRaw == "unlike") "follow" else wfRaw
-                  if (wf == "unfollow" && prefs.getBoolean("nfMode", false) && followersSet().isNotEmpty()) return "Unfollow: Non-followers only"
-                  if (wf != "unfollow") return "Follow: Follow buttons only"
+                  if (wf == "unfollow" && prefs.getBoolean("nfMode", false) && followersSet().isNotEmpty()) return "Non-followers"
+                  if (wf != "unfollow") return "Follow"
                   return when (prefs.getString("ufT", "both")) {
-                      "following" -> "Unfollow: Following only"
-                      "friends" -> "Unfollow: Friends only"
-                      else -> "Unfollow: Following + Friends"
+                      "following" -> "Following only"
+                      "friends" -> "Friends only"
+                      else -> "Following + Friends"
                   }
               }
 
@@ -4135,8 +4157,15 @@ jobs:
                       // Neon glass floating button (tasveer wala style):
                       // kala sheesha, purple-magenta chamakta ring, safed play nishan
                       val iv = ImageView(this)
-                      iv.setImageResource(R.drawable.floating_btn)
-                      iv.scaleType = ImageView.ScaleType.FIT_CENTER
+                      iv.setImageResource(R.drawable.app_logo)
+                      val bubbleBg = GradientDrawable()
+                      bubbleBg.shape = GradientDrawable.OVAL
+                      bubbleBg.setColor(Color.parseColor("#070514"))
+                      bubbleBg.setStroke(dp(2), Color.parseColor("#C026D3"))
+                      iv.background = bubbleBg
+                      iv.clipToOutline = true
+                      iv.setPadding(dp(5), dp(5), dp(5), dp(5))
+                      iv.scaleType = ImageView.ScaleType.CENTER_INSIDE
                       val lp = WindowManager.LayoutParams(dp(68), dp(68), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
                       lp.gravity = Gravity.TOP or Gravity.START
                       val dm = resources.displayMetrics
@@ -4772,6 +4801,9 @@ jobs:
                       freshKeys.add(key)
                   }
                   if (freshNodes.isEmpty()) {
+                      // Sab cooldown mein atke hain: cooldown saaf karo taake
+                      // app khali scroll karti na rahe, button dobara try hoga
+                      tappedAt.clear()
                       if (loadWaitStreak < 2) waitForFresh(s) else afterTaps(s)
                       return
                   }
@@ -4788,8 +4820,15 @@ jobs:
                   for (i in sortedIdx) {
                       val r = Rect()
                       try { freshNodes[i].getBoundsInScreen(r) } catch (e: Exception) { continue }
-                      if (r.centerY() <= topGuard || !buttonSizedOk(r)) continue
-                      tapOne(r.centerX(), r.centerY())
+                      if (r.centerY() <= topGuard) continue
+                      if (r.height() > resources.displayMetrics.heightPixels * 0.14f) continue
+                      // Button right side par hota hai: rect chhota ho to usi
+                      // ke beech, poori row jaisa bara ho to right hisay par tap
+                      val tapX = if (r.width() > resources.displayMetrics.widthPixels * 0.55f) {
+                          (resources.displayMetrics.widthPixels * 0.86f).toInt()
+                      } else r.centerX()
+                      if (tapX < resources.displayMetrics.widthPixels * 0.55f) continue
+                      tapOne(tapX, r.centerY())
                       if (i < freshKeys.size) markKey(freshKeys[i])
                       tapCount++
                       recordStats(1)
@@ -4800,8 +4839,29 @@ jobs:
                   if (tapped) {
                       // Confirm sheet khulne ka wait, phir agla round usi ko tap karega
                       handler.postDelayed({ if (running && s == session) round(s) }, 700)
+                  } else if (found.isNotEmpty()) {
+                      val r = found[0]
+                      tapOne(r.centerX(), r.centerY())
+                      tapCount++
+                      recordStats(1)
+                      pendingUnfollow = true
+                      handler.postDelayed({ if (running && s == session) round(s) }, 700)
                   } else {
-                      afterTaps(s)
+                      // Aakhri raasta: grey button rang se dhoondo aur tap karo
+                      greyFallback { rects ->
+                          if (running && s == session) {
+                              if (rects.isNotEmpty()) {
+                                  val r = rects[0]
+                                  tapOne(r.centerX(), r.centerY())
+                                  tapCount++
+                                  recordStats(1)
+                                  pendingUnfollow = true
+                                  handler.postDelayed({ if (running && s == session) round(s) }, 700)
+                              } else {
+                                  afterTaps(s)
+                              }
+                          }
+                      }
                   }
               }
 
