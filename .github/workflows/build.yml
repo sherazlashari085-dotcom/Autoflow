@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 17
-                  versionName = "2.6"
+                  versionCode = 22
+                  versionName = "3.1"
               }
 
               compileOptions {
@@ -133,6 +133,128 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+
+
+                  <activity-alias
+                      android:name=".IconNeon"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_neon"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconOcean"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_ocean"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconEmerald"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_emerald"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconSunset"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_sunset"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconRose"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_rose"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconGold"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_gold"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconCrimson"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_crimson"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconCyber"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_cyber"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconMono"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_mono"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+                  <activity-alias
+                      android:name=".IconCandy"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/ic_app_candy"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
 
                   <service
                       android:name=".AutoClickService"
@@ -397,7 +519,7 @@ jobs:
                   for (id in ids) {
                       val views = RemoteViews(context.packageName, R.layout.tapx_widget)
                       views.setTextViewText(R.id.widget_count, "Aaj: " + count + " actions")
-                      val intent = Intent(context, MainActivity::class.java)
+                      val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(context, MainActivity::class.java)
                       val pending = PendingIntent.getActivity(
                           context, 0, intent,
                           PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -407,6 +529,127 @@ jobs:
                   }
               }
           }
+          EOF
+
+
+          cat > app/src/main/res/drawable/ic_app_neon.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#7C3AED"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_ocean.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#0284C7"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_emerald.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#059669"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_sunset.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#EA580C"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_rose.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#DB2777"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_gold.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#D97706"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_crimson.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#E11D48"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_cyber.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#0D9488"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_mono.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#404040"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_app_candy.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#EC4899"
+                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M44,34 L76,54 L44,74 Z" />
+          </vector>
           EOF
 
           cat > app/src/main/java/com/sheraxkhan/tapx/MainActivity.kt << 'EOF'
@@ -495,6 +738,18 @@ jobs:
                   "sunset" -> arrayOf("#1A0A05", "#2B1208", "#33170B", "#7C2D12", "#EA580C", "#FB923C", "#C2410C", "#431407", "#FBBF24", "#F97316", "#EF4444")
                   "rose" -> arrayOf("#1A0512", "#2B0A1E", "#330F24", "#831843", "#DB2777", "#F472B6", "#BE185D", "#500724", "#F472B6", "#DB2777", "#FB7185")
                   "gold" -> arrayOf("#171106", "#261B08", "#2E210B", "#713F12", "#D97706", "#FBBF24", "#B45309", "#422006", "#FDE68A", "#F59E0B", "#F97316")
+                  "crimson" -> arrayOf("#180408", "#27070E", "#300A12", "#881337", "#E11D48", "#FB7185", "#BE123C", "#4C0519", "#FB7185", "#E11D48", "#F43F5E")
+                  "cyber" -> arrayOf("#02181A", "#04282B", "#063033", "#115E59", "#0D9488", "#2DD4BF", "#0F766E", "#042F2E", "#2DD4BF", "#0D9488", "#22D3EE")
+                  "royal" -> arrayOf("#050A24", "#0A1440", "#0D1B52", "#1E3A8A", "#2563EB", "#60A5FA", "#1D4ED8", "#172554", "#93C5FD", "#2563EB", "#818CF8")
+                  "mint" -> arrayOf("#061A14", "#0B2B21", "#0E3529", "#065F46", "#10B981", "#6EE7B7", "#059669", "#064E3B", "#6EE7B7", "#10B981", "#34D399")
+                  "peach" -> arrayOf("#1C0F0A", "#2E1A10", "#382013", "#9A3412", "#F97316", "#FDBA74", "#EA580C", "#431407", "#FDBA74", "#FB923C", "#F472B6")
+                  "lavender" -> arrayOf("#120A24", "#1D1238", "#241747", "#5B21B6", "#8B5CF6", "#C4B5FD", "#7C3AED", "#2E1065", "#C4B5FD", "#8B5CF6", "#F0ABFC")
+                  "mono" -> arrayOf("#0A0A0A", "#171717", "#1F1F1F", "#404040", "#737373", "#E5E5E5", "#525252", "#262626", "#E5E5E5", "#737373", "#A3A3A3")
+                  "forest" -> arrayOf("#07130A", "#0E2413", "#12301A", "#166534", "#16A34A", "#4ADE80", "#15803D", "#052E16", "#86EFAC", "#16A34A", "#65A30D")
+                  "candy" -> arrayOf("#1B0A2E", "#2A1145", "#34165C", "#9333EA", "#EC4899", "#F9A8D4", "#DB2777", "#3B0764", "#F9A8D4", "#EC4899", "#38BDF8")
+                  "midnight" -> arrayOf("#020617", "#0B1120", "#111A30", "#1E293B", "#475569", "#94A3B8", "#334155", "#0F172A", "#CBD5E1", "#475569", "#38BDF8")
+                  "coffee" -> arrayOf("#170E08", "#26180E", "#2F1E12", "#78350F", "#B45309", "#FCD34D", "#92400E", "#451A03", "#FCD34D", "#D97706", "#F59E0B")
+                  "sky" -> arrayOf("#061626", "#0B2742", "#0E3257", "#075985", "#0284C7", "#7DD3FC", "#0369A1", "#082F49", "#BAE6FD", "#38BDF8", "#818CF8")
                   else -> arrayOf("#070514", "#0E0A24", "#150F33", "#35246E", "#8B2FFF", "#F15BFF", "#6D28FF", "#24104A", "#B44DFF", "#7C3AED", "#FF2E9E")
               }
               private val cBg: Int get() = col(if (isLight()) "#F6F1FF" else pal()[0])
@@ -582,7 +837,7 @@ jobs:
                       "follow", "unfollow", "permissions" -> nav("home")
                       "speed" -> nav("settings")
                       "license" -> nav("membership")
-                      "support", "about", "privacy", "terms", "guide", "referral", "backup", "whitelist" -> nav("settings")
+                      "support", "about", "privacy", "terms", "guide", "referral", "backup", "whitelist", "icons" -> nav("settings")
                       "status", "membership", "settings" -> nav("home")
                       else -> super.onBackPressed()
                   }
@@ -673,9 +928,62 @@ jobs:
                   return g
               }
 
+              // Language: English / Roman Urdu
+              private fun tr(text: String): String {
+                  if ((prefs.getString("lang", "en") ?: "en") != "ur") return text
+                  return when (text) {
+                      "Home" -> "Ghar"
+                      "Status" -> "Halat"
+                      "Premium" -> "Premium"
+                      "Settings" -> "Tarteeb"
+                      "TARGETED APP" -> "MUNTKHAB APP"
+                      "WHO TO UNFOLLOW" -> "KIS KO UNFOLLOW KAREIN"
+                      "Non-followers only" -> "Sirf Non-followers"
+                      "General Settings" -> "Aam Tarteeb"
+                      "Automation Settings" -> "Automation Tarteeb"
+                      "Other Options" -> "Doosray Options"
+                      "App Theme" -> "App Ka Rang"
+                      "Theme Colour (mood ke hisaab se)" -> "Theme Colour (mood ke hisaab se)"
+                      "Notifications" -> "Itelaat"
+                      "Sound Alerts" -> "Awaz Alert"
+                      "Floating Button" -> "Floating Button"
+                      "Daily Limit" -> "Roz Ki Had"
+                      "Device" -> "Device"
+                      "License" -> "License"
+                      "Speed Settings" -> "Speed Tarteeb"
+                      "Permissions" -> "Ijazaat"
+                      "Check for Updates" -> "Update Check Karein"
+                      "WhatsApp Support" -> "WhatsApp Madad"
+                      "About" -> "App Ke Baray Mein"
+                      "Privacy Policy" -> "Privacy Policy"
+                      "Terms and Conditions" -> "Sharaait"
+                      "User Guide" -> "Istemaal Guide"
+                      "Refer & Earn" -> "Dost Ko Bhejein, Kamayein"
+                      "Backup / Restore" -> "Backup / Wapas Layein"
+                      "Report a Problem" -> "Masla Batayein"
+                      "Font Size" -> "Harf Ka Size"
+                      "Whitelist (VIP)" -> "Whitelist (VIP)"
+                      "Schedule Timer" -> "Waqt Muqarrar Karein"
+                      "PIN Lock" -> "PIN Lock"
+                      "Today's Record" -> "Aaj Ka Record"
+                      "Automation History" -> "Automation Tareekh"
+                      "Badges" -> "Badge"
+                      "Free Trial" -> "Muft Trial"
+                      "Discount Code" -> "Discount Code"
+                      "Go Premium" -> "Premium Lein"
+                      "Unlock More Features" -> "Mazeed Features Kholein"
+                      "Buy on WhatsApp" -> "WhatsApp Par Khareedein"
+                      "Language" -> "Zuban"
+                      "App Icon" -> "App Icon"
+                      "Normal" -> "Normal"
+                      "Bara" -> "Bara"
+                      else -> text
+                  }
+              }
+
               private fun tv(text: String, size: Float, color: Int, bold: Boolean): TextView {
                   val t = TextView(this)
-                  t.text = text
+                  t.text = tr(text)
                   t.textSize = size * if (prefs.getBoolean("fontBig", false)) 1.18f else 1f
                   t.setTextColor(color)
                   if (bold) t.typeface = Typeface.DEFAULT_BOLD
@@ -1165,6 +1473,7 @@ jobs:
                       "guide" -> guideScreen(root)
                       "onboarding" -> onboardingScreen(root)
                       "whitelist" -> whitelistScreen(root)
+                      "icons" -> iconsScreen(root)
                       "referral" -> referralScreen(root)
                       "backup" -> backupScreen(root)
                       "about" -> aboutScreen(root)
@@ -1299,7 +1608,7 @@ jobs:
               bar.setPadding(dp(10), dp(8), dp(10), dp(10))
               val tabs = listOf(
                   Triple("home", R.drawable.ic_home, "Home"),
-                  Triple("status", R.drawable.ic_stats, "Stats"),
+                  Triple("status", R.drawable.ic_stats, "Status"),
                   Triple("membership", R.drawable.ic_crown, "Premium"),
                   Triple("settings", R.drawable.ic_gear, "Settings")
               )
@@ -2296,7 +2605,7 @@ jobs:
               private var statsDays = 7
 
               private fun statusScreen(root: LinearLayout) {
-                  screenHeader(root, "Stats", null)
+                  screenHeader(root, "Status", null)
                   val sub = tv("Your daily record, fresh every day", 13f, cMuted, false)
                   root.addView(sub, lp(MATCH, WRAP, 0f, 12))
 
@@ -2738,10 +3047,7 @@ jobs:
                       prefs.edit().putString("theme", sel.lowercase()).apply()
                       render()
                   })
-                  val palName = when (prefs.getString("palette", "neon")) {
-                      "ocean" -> "Ocean"; "emerald" -> "Emerald"; "sunset" -> "Sunset"
-                      "rose" -> "Rose"; "gold" -> "Gold"; else -> "Neon"
-                  }
+                  val palName = (prefs.getString("palette", "neon") ?: "neon").replaceFirstChar { it.uppercase() }
                   themeCard.addView(subTv("Theme Colour (mood ke hisaab se)"))
                   val tsp2 = View(this)
                   themeCard.addView(tsp2, LinearLayout.LayoutParams(MATCH, dp(8)))
@@ -2755,7 +3061,32 @@ jobs:
                       prefs.edit().putString("palette", sel.lowercase()).apply()
                       render()
                   })
+                  val themeRows = listOf(
+                      listOf("Crimson", "Cyber", "Royal"),
+                      listOf("Mint", "Peach", "Lavender"),
+                      listOf("Mono", "Forest", "Candy"),
+                      listOf("Midnight", "Coffee", "Sky")
+                  )
+                  for (rowNames in themeRows) {
+                      val tspX = View(this)
+                      themeCard.addView(tspX, LinearLayout.LayoutParams(MATCH, dp(8)))
+                      themeCard.addView(chipRow(rowNames, palName) { sel ->
+                          prefs.edit().putString("palette", sel.lowercase()).apply()
+                          render()
+                      })
+                  }
                   root.addView(themeCard, lp(MATCH, WRAP, 0f, 12))
+
+                  val langCard = card()
+                  langCard.addView(titleTv("Language"))
+                  val lsp = View(this)
+                  langCard.addView(lsp, LinearLayout.LayoutParams(MATCH, dp(8)))
+                  langCard.addView(chipRow(listOf("English", "Roman Urdu"), if ((prefs.getString("lang", "en") ?: "en") == "ur") "Roman Urdu" else "English") { sel ->
+                      prefs.edit().putString("lang", if (sel == "Roman Urdu") "ur" else "en").apply()
+                      render()
+                  })
+                  root.addView(langCard, lp(MATCH, WRAP, 0f, 12))
+                  root.addView(linkCard("\uD83C\uDFA8", "App Icon", "10 icon options") { nav("icons") }, lp(MATCH, WRAP, 0f, 12))
 
                   root.addView(tv("Automation Settings", 15f, cCyan, true), lp(MATCH, WRAP, 0f, 8))
                   val tog = card()
@@ -2936,6 +3267,79 @@ jobs:
                   sbp.topMargin = dp(12)
                   c.addView(saveBtn, sbp)
                   root.addView(c, lp(MATCH, WRAP, 0f, 12))
+              }
+
+              // ---------- APP ICONS ----------
+              private fun iconsScreen(root: LinearLayout) {
+                  screenHeader(root, "App Icon", "settings")
+                  val sub = tv("Jo icon pasand aye us par tap karein. Phone ki home screen par TapX ka icon badal jayega.", 13f, cMuted, false)
+                  root.addView(sub, lp(MATCH, WRAP, 0f, 12))
+                  val iconOptions = listOf(
+                      Triple("Neon", "IconNeon", "#7C3AED"), Triple("Ocean", "IconOcean", "#0284C7"),
+                      Triple("Emerald", "IconEmerald", "#059669"), Triple("Sunset", "IconSunset", "#EA580C"),
+                      Triple("Rose", "IconRose", "#DB2777"), Triple("Gold", "IconGold", "#D97706"),
+                      Triple("Crimson", "IconCrimson", "#E11D48"), Triple("Cyber", "IconCyber", "#0D9488"),
+                      Triple("Mono", "IconMono", "#404040"), Triple("Candy", "IconCandy", "#EC4899")
+                  )
+                  val current = prefs.getString("appIcon", "IconNeon") ?: "IconNeon"
+                  var row = rowC()
+                  var inRow = 0
+                  for ((name, comp, colorHex) in iconOptions) {
+                      val cell = col()
+                      cell.gravity = Gravity.CENTER_HORIZONTAL
+                      cell.setPadding(dp(6), dp(10), dp(6), dp(10))
+                      if (comp == current) cell.background = selectedCardBg()
+                      val circle = tv("\u25B6", 26f, Color.WHITE, true)
+                      circle.gravity = Gravity.CENTER
+                      val cbg = GradientDrawable()
+                      cbg.shape = GradientDrawable.OVAL
+                      cbg.setColor(col(colorHex))
+                      cbg.setStroke(dp(2), cCyan)
+                      circle.background = cbg
+                      cell.addView(circle, LinearLayout.LayoutParams(dp(64), dp(64)))
+                      val nameTv = tv(name, 13f, cText, comp == current)
+                      nameTv.gravity = Gravity.CENTER
+                      nameTv.setPadding(0, dp(6), 0, 0)
+                      cell.addView(nameTv)
+                      cell.setOnClickListener {
+                          try {
+                              val pm = packageManager
+                              for ((_, otherComp, _) in iconOptions) {
+                                  pm.setComponentEnabledSetting(
+                                      android.content.ComponentName(packageName, packageName + "." + otherComp),
+                                      if (otherComp == comp) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                                      else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                      android.content.pm.PackageManager.DONT_KILL_APP
+                                  )
+                              }
+                              // Asal MainActivity launcher band karo taake do icon na ayen
+                              pm.setComponentEnabledSetting(
+                                  android.content.ComponentName(packageName, packageName + ".MainActivity"),
+                                  android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                  android.content.pm.PackageManager.DONT_KILL_APP
+                              )
+                              prefs.edit().putString("appIcon", comp).apply()
+                              toast("App icon " + name + " ho gaya")
+                              render()
+                          } catch (e: Exception) {
+                              toast("Icon nahi badla, dobara try karein")
+                          }
+                      }
+                      row.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
+                      inRow++
+                      if (inRow == 3) {
+                          root.addView(row, lp(MATCH, WRAP, 0f, 8))
+                          row = rowC()
+                          inRow = 0
+                      }
+                  }
+                  if (inRow > 0) {
+                      while (inRow < 3) {
+                          row.addView(View(this), LinearLayout.LayoutParams(0, WRAP, 1f))
+                          inRow++
+                      }
+                      root.addView(row, lp(MATCH, WRAP, 0f, 8))
+                  }
               }
 
               // ---------- GUIDE ----------
@@ -3158,9 +3562,25 @@ jobs:
                           "You may not sell, share, rent, sublicense or give your license key to anyone else. You may not copy, modify, decompile, reverse engineer or redistribute the app, or try to bypass the license check.")
                       section("8. Revoking a license",
                           "The developer may revoke or deactivate a license key if these terms are broken, if a key is shared or resold, if a payment is reversed, or if the app is misused or abused. A deactivated license stops working on that device.")
-                      section("9. No guarantee",
-                          "The service is provided as is, without any guarantee.")
-                      section("Support", "WhatsApp: 03458017143")
+                      section("9. Account safety",
+                          "• Safe Mode and the Daily Limit are provided to protect your account. If you turn them off or set very high speed/limits, you do so at your own risk.\n• TikTok may change its app at any time. If a TikTok update stops the buttons from being detected, report it on WhatsApp and an updated TapX version will be provided.\n• Always use the latest TapX version.")
+                      section("10. Your data and settings",
+                          "• Your settings, whitelist, statistics and history are stored on your phone only.\n• If you change or reset your phone, use Backup / Restore in Settings to move your settings. The developer cannot recover data lost from your phone.\n• Your license key is your responsibility. Keep it safe and do not share it.")
+                      section("11. Payments",
+                          "• Plans are paid through the payment method agreed on WhatsApp.\n• Send a clear payment screenshot with your Device ID so your key can be issued without delay.\n• A key is issued only after payment is confirmed. Fake or edited payment screenshots will result in the license being refused or deactivated.")
+                      section("12. Discounts and referral",
+                          "• Discount codes are valid only for the offer and period announced by the developer, and cannot be combined with other offers.\n• Referral bonus days are given only when the referred customer buys a paid plan and mentions your referral code at the time of purchase.\n• The developer may change or end any offer at any time.")
+                      section("13. Updates and changes",
+                          "• The developer may update the app, change features, prices or these terms at any time.\n• Continued use of the app after an update means you accept the updated terms.\n• Features may be added, changed or removed to keep the app working with TikTok changes.")
+                      section("14. Support",
+                          "• Support is provided on WhatsApp: 03458017143.\n• Please send your Device ID, app version and a screenshot or screen recording of the problem so it can be solved quickly.\n• Replies may take some time during busy hours. Abuse or bad language with support may result in support being refused.")
+                      section("15. Age and responsibility",
+                          "You must be old enough to use TikTok under TikTok's own rules in your country. You are fully responsible for how you use TapX and for any action taken on your TikTok account.")
+                      section("16. No guarantee",
+                          "The service is provided as is, without any guarantee. The developer is not responsible for TikTok account restrictions, bans, lost followers, or any loss caused by using the app.")
+                      section("17. Acceptance",
+                          "By installing or using TapX, you accept these Terms and Conditions. If you do not agree, do not use the app.")
+                      section("Last updated", "TapX v2.9 - Sheraz Lashari\nWhatsApp: 03458017143")
                   }
                   root.addView(c, lp(MATCH, WRAP, 0f, 0))
               }
@@ -3509,6 +3929,7 @@ jobs:
               private val prefs by lazy { getSharedPreferences("ac", MODE_PRIVATE) }
 
               private var panel: LinearLayout? = null
+              private var panelLp: WindowManager.LayoutParams? = null
               private var body: LinearLayout? = null
               private lateinit var startBtn: Button
               private lateinit var autoBtn: Button
@@ -3686,6 +4107,11 @@ jobs:
                               lp.x = startX + (e.rawX - touchX).toInt()
                               lp.y = startY + (e.rawY - touchY).toInt()
                               wm.updateViewLayout(target, lp)
+                          }
+                          MotionEvent.ACTION_UP -> {
+                              if (target == panel) {
+                                  prefs.edit().putInt("panelX", lp.x).putInt("panelY", lp.y).apply()
+                              }
                           }
                       }
                       true
@@ -4003,6 +4429,43 @@ jobs:
                   actLbl.textSize = 9f
                   actLbl.gravity = Gravity.CENTER
                   root.addView(actLbl)
+                  // Position control: panel ko left/right/upar/neeche karein
+                  fun movePanel(dx: Int, dy: Int, toEdgeX: Int) {
+                      val lp2 = panelLp ?: return
+                      val dm2 = resources.displayMetrics
+                      if (toEdgeX == 0) lp2.x = dp(6)
+                      else if (toEdgeX == 1) lp2.x = dm2.widthPixels - dp(90)
+                      else lp2.x = (lp2.x + dx).coerceIn(0, dm2.widthPixels - dp(84))
+                      lp2.y = (lp2.y + dy).coerceIn(0, dm2.heightPixels - dp(200))
+                      try { wm.updateViewLayout(panel, lp2) } catch (e: Exception) { }
+                      prefs.edit().putInt("panelX", lp2.x).putInt("panelY", lp2.y).apply()
+                  }
+                  val posRow1 = LinearLayout(this)
+                  posRow1.orientation = LinearLayout.HORIZONTAL
+                  posRow1.gravity = Gravity.CENTER
+                  val leftBtn = iconBtn("\u25C0", "#1E1145", "#F15BFF", 13f)
+                  leftBtn.setOnClickListener { movePanel(0, 0, 0) }
+                  posRow1.addView(leftBtn, iconParams(36))
+                  val rightBtn = iconBtn("\u25B6", "#1E1145", "#F15BFF", 13f)
+                  rightBtn.setOnClickListener { movePanel(0, 0, 1) }
+                  posRow1.addView(rightBtn, iconParams(36))
+                  root.addView(posRow1)
+                  val posRow2 = LinearLayout(this)
+                  posRow2.orientation = LinearLayout.HORIZONTAL
+                  posRow2.gravity = Gravity.CENTER
+                  val upBtn = iconBtn("\u25B2", "#1E1145", "#F15BFF", 13f)
+                  upBtn.setOnClickListener { movePanel(0, -dp(90), -1) }
+                  posRow2.addView(upBtn, iconParams(36))
+                  val downBtn = iconBtn("\u25BC", "#1E1145", "#F15BFF", 13f)
+                  downBtn.setOnClickListener { movePanel(0, dp(90), -1) }
+                  posRow2.addView(downBtn, iconParams(36))
+                  root.addView(posRow2)
+                  val posLbl = TextView(this)
+                  posLbl.text = "position"
+                  posLbl.setTextColor(Color.parseColor("#C4B5FD"))
+                  posLbl.textSize = 9f
+                  posLbl.gravity = Gravity.CENTER
+                  root.addView(posLbl)
                   timerLabel = TextView(this)
                   timerLabel!!.setTextColor(Color.WHITE)
                   timerLabel!!.textSize = 11f
@@ -4111,8 +4574,13 @@ jobs:
                       PixelFormat.TRANSLUCENT
                   )
                   lp.gravity = Gravity.TOP or Gravity.START
-                  lp.x = resources.displayMetrics.widthPixels - dp(92)
-                  lp.y = dp(140)
+                  val savedX = prefs.getInt("panelX", -1)
+                  val savedY = prefs.getInt("panelY", -1)
+                  lp.x = if (savedX >= 0) savedX.coerceIn(0, resources.displayMetrics.widthPixels - dp(84))
+                         else resources.displayMetrics.widthPixels - dp(92)
+                  lp.y = if (savedY >= 0) savedY.coerceIn(0, resources.displayMetrics.heightPixels - dp(200))
+                         else dp(140)
+                  panelLp = lp
                   makeDraggable(countLabel!!, root, lp)
                   wm.addView(root, lp)
                   panel = root
