@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 10
-                  versionName = "1.9"
+                  versionCode = 12
+                  versionName = "2.1"
               }
 
               compileOptions {
@@ -886,7 +886,7 @@ jobs:
                       nav("permissions")
                       return
                   }
-                  prefs.edit().putString("wf", wf).putBoolean("reset", true).apply()
+                  prefs.edit().putString("wf", wf).putBoolean("reset", true).putBoolean("scanPending", false).apply()
                   val sel = selectedTarget()
                   if (installed(sel)) {
                       prefs.edit().putString("targetPkg", sel).putString("pkg", sel).apply()
@@ -3169,9 +3169,9 @@ jobs:
                   if (b.tag == hex) return
                   b.tag = hex
                   val g = GradientDrawable()
+                  g.shape = GradientDrawable.OVAL
                   g.setColor(Color.parseColor(hex))
-                  g.cornerRadius = dp(16).toFloat()
-                  g.setStroke(dp(1), Color.parseColor("#5B21B6"))
+                  g.setStroke(dp(2), Color.parseColor("#C026D3"))
                   b.background = g
               }
 
@@ -3183,8 +3183,8 @@ jobs:
                       GradientDrawable.Orientation.LEFT_RIGHT,
                       intArrayOf(Color.parseColor("#7C3AED"), Color.parseColor("#FF2E9E"))
                   )
-                  g.cornerRadius = dp(18).toFloat()
-                  g.setStroke(dp(1), Color.parseColor("#F15BFF"))
+                  g.shape = GradientDrawable.OVAL
+                  g.setStroke(dp(2), Color.parseColor("#F15BFF"))
                   b.background = g
               }
 
@@ -3267,8 +3267,9 @@ jobs:
               }
 
               private fun iconParams(h: Int): LinearLayout.LayoutParams {
-                  val q = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(h))
-                  q.setMargins(0, dp(3), 0, dp(3))
+                  val q = LinearLayout.LayoutParams(dp(h), dp(h))
+                  q.gravity = Gravity.CENTER_HORIZONTAL
+                  q.setMargins(0, dp(4), 0, dp(4))
                   return q
               }
 
@@ -3469,60 +3470,29 @@ jobs:
                       intArrayOf(Color.argb(246, 27, 11, 61), Color.argb(246, 42, 10, 61))
                   )
                   bg.setStroke(dp(1), Color.parseColor("#C026D3"))
-                  bg.cornerRadius = dp(28).toFloat()
+                  bg.cornerRadius = dp(42).toFloat()
                   root.background = bg
-                  root.setPadding(dp(9), dp(9), dp(9), dp(9))
-                  root.minimumWidth = dp(116)
-
-                  // TapX wordmark header
-                  val headRow = LinearLayout(this)
-                  headRow.orientation = LinearLayout.HORIZONTAL
-                  headRow.gravity = Gravity.CENTER
-                  headRow.setPadding(0, dp(2), 0, dp(6))
-                  val headTap = TextView(this)
-                  headTap.text = "Tap"
-                  headTap.textSize = 16f
-                  headTap.setTextColor(Color.WHITE)
-                  headTap.typeface = Typeface.create(Typeface.DEFAULT_BOLD, Typeface.ITALIC)
-                  headRow.addView(headTap)
-                  val headX = TextView(this)
-                  headX.text = "X"
-                  headX.textSize = 16f
-                  headX.setTextColor(Color.parseColor("#F15BFF"))
-                  headX.typeface = Typeface.create(Typeface.DEFAULT_BOLD, Typeface.ITALIC)
-                  headRow.addView(headX)
-                  root.addView(headRow)
+                  root.setPadding(dp(10), dp(12), dp(10), dp(12))
+                  root.minimumWidth = dp(84)
+                  root.gravity = Gravity.CENTER_HORIZONTAL
 
                   // Icon bar: close, collapse, settings, play, pause, stop
                   val closeBtn = iconBtn("✕", "#1E1145", "#FF5266", 18f)
                   closeBtn.setOnClickListener { closePanel() }
-                  root.addView(closeBtn, iconParams(44))
-                  val bubbleBtn = iconBtn("◎", "#1E1145", "#F15BFF", 18f)
-                  bubbleBtn.setOnClickListener { minimizePanel() }
-                  root.addView(bubbleBtn, iconParams(44))
-                  val gearBtn = iconBtn("⚙", "#1E1145", "#FFFFFF", 18f)
-                  gearBtn.setOnClickListener {
-                      try {
-                          val i = Intent(this, MainActivity::class.java)
-                          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                          startActivity(i)
-                      } catch (e: Exception) {
-                      }
-                  }
-                  root.addView(gearBtn, iconParams(44))
+                  root.addView(closeBtn, iconParams(48))
                   val playBtn = iconBtn("▶", "#7C3AED", "#FFFFFF", 20f)
                   paintNeon(playBtn)
                   playBtnRef = playBtn
                   playBtn.setOnClickListener {
                       if (paused) resumeRun() else if (!running) toggle()
                   }
-                  root.addView(playBtn, iconParams(50))
+                  root.addView(playBtn, iconParams(58))
                   val pauseBtn = iconBtn("||", "#1E1145", "#F15BFF", 14f)
                   pauseBtn.setOnClickListener { pauseRun() }
-                  root.addView(pauseBtn, iconParams(44))
+                  root.addView(pauseBtn, iconParams(48))
                   val stopBtn = iconBtn("■", "#1E1145", "#FF5266", 15f)
                   stopBtn.setOnClickListener { if (running) toggle() }
-                  root.addView(stopBtn, iconParams(44))
+                  root.addView(stopBtn, iconParams(48))
 
                   statusLabel = TextView(this)
                   statusLabel!!.setTextColor(Color.parseColor("#F15BFF"))
@@ -3530,10 +3500,10 @@ jobs:
                   statusLabel!!.gravity = Gravity.CENTER
                   statusLabel!!.typeface = Typeface.DEFAULT_BOLD
                   statusLabel!!.setPadding(0, dp(7), 0, 0)
-                  root.addView(statusLabel)
                   countLabel = TextView(this)
                   countLabel!!.setTextColor(Color.WHITE)
-                  countLabel!!.textSize = 24f
+                  countLabel!!.textSize = 26f
+                  countLabel!!.setPadding(0, dp(8), 0, 0)
                   countLabel!!.gravity = Gravity.CENTER
                   countLabel!!.typeface = Typeface.DEFAULT_BOLD
                   root.addView(countLabel)
@@ -3548,7 +3518,6 @@ jobs:
                   timerLabel!!.textSize = 11f
                   timerLabel!!.gravity = Gravity.CENTER
                   timerLabel!!.setPadding(0, dp(1), 0, dp(5))
-                  root.addView(timerLabel)
 
                   // Collapsible extra controls (DETECT / LEARN / MODE waghera)
                   val b = LinearLayout(this)
@@ -3630,14 +3599,14 @@ jobs:
                   val screenHdp = resources.displayMetrics.heightPixels / resources.displayMetrics.density
                   val scrollH = (screenHdp * 0.72f - 396f).toInt().coerceIn(170, 430)
                   bodyScroll.visibility = View.GONE
-                  root.addView(bodyScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(scrollH)))
+                  
 
                   // Neeche arrow: pata chale ke neeche aur controls khulte hain
                   val arrowBtn = ImageView(this)
                   arrowBtn.setImageResource(R.drawable.ic_chevron_down)
                   arrowBtn.setPadding(dp(6), dp(2), dp(6), dp(2))
                   val arrowP = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(26))
-                  root.addView(arrowBtn, arrowP)
+                  
 
                   fun toggleBody() {
                       if (bodyScroll.visibility == View.VISIBLE) {
@@ -3650,26 +3619,17 @@ jobs:
                   }
                   arrowBtn.setOnClickListener { toggleBody() }
 
-                  // Drag handle (dots)
-                  val handle = TextView(this)
-                  handle.text = "• •\n• •\n• •"
-                  handle.setTextColor(Color.parseColor("#F15BFF"))
-                  handle.textSize = 9f
-                  handle.gravity = Gravity.CENTER
-                  handle.setPadding(0, dp(5), 0, dp(2))
-                  root.addView(handle)
-
                   val lp = WindowManager.LayoutParams(
-                      dp(116),
+                      dp(84),
                       WindowManager.LayoutParams.WRAP_CONTENT,
                       WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                       PixelFormat.TRANSLUCENT
                   )
                   lp.gravity = Gravity.TOP or Gravity.START
-                  lp.x = resources.displayMetrics.widthPixels - dp(124)
+                  lp.x = resources.displayMetrics.widthPixels - dp(92)
                   lp.y = dp(140)
-                  makeDraggable(handle, root, lp)
+                  makeDraggable(countLabel!!, root, lp)
                   wm.addView(root, lp)
                   panel = root
                   if (prefs.getBoolean("panelOff", false)) root.visibility = View.GONE
@@ -4016,9 +3976,10 @@ jobs:
                   if (scanLeft-- <= 0) return
                   if (node.packageName?.toString() == packageName) return
                   val t = node.text?.toString()?.trim()
-                  if (node.isVisibleToUser && t != null && t.startsWith("@") && t.length > 1) {
-                      val name = t.substring(1).trim().lowercase()
-                      if (name.isNotEmpty() && !name.contains(" ")) out.add(name)
+                  if (t != null && t.length > 1) {
+                      val name = t.removePrefix("@").trim().lowercase()
+                      if (name.matches(Regex("[a-z0-9._]{2,30}")) &&
+                          name != "following" && name != "followers" && name != "suggested") out.add(name)
                   }
                   for (i in 0 until node.childCount) {
                       val child = node.getChild(i) ?: continue
@@ -4047,9 +4008,10 @@ jobs:
                   if (scanLeft-- <= 0) return
                   if (node.packageName?.toString() == packageName) return
                   val t = node.text?.toString()?.trim()
-                  if (node.isVisibleToUser && t != null && t.startsWith("@") && t.length > 1) {
-                      val name = t.substring(1).trim().lowercase()
-                      if (name.isNotEmpty() && !name.contains(" ")) {
+                  if (t != null && t.length > 1) {
+                      val name = t.removePrefix("@").trim().lowercase()
+                      if (name.matches(Regex("[a-z0-9._]{2,30}")) &&
+                          name != "following" && name != "followers" && name != "suggested") {
                           val r = Rect()
                           node.getBoundsInScreen(r)
                           if (r.width() > 0 && r.height() > 0) out.add(Pair(name, r))
@@ -4679,7 +4641,7 @@ jobs:
 
               private fun collectNodes(node: AccessibilityNodeInfo, words: List<String>, out: ArrayList<AccessibilityNodeInfo>, rects: ArrayList<Rect>) {
                   if (scanLeft-- <= 0) return
-                  if (node.isVisibleToUser && (wordHit(node.text, words) || wordHit(node.contentDescription, words))) {
+                  if (wordHit(node.text, words) || wordHit(node.contentDescription, words)) {
                       val r = Rect()
                       node.getBoundsInScreen(r)
                       if (r.width() > 0 && r.height() > 0) { out.add(node); rects.add(r) }
@@ -4766,10 +4728,19 @@ jobs:
                           afterTaps(s)
                           return
                       }
-                      // Node na milein: found rects mein se bhi sirf fresh tap honge
+                      // Node na milein: rang se mile rects mein se sirf pehla
+                      // button tap hoga, phir confirm sheet ka wait hoga
                       val (fresh, cooled, freshKeys2) = freshRects(found)
                       when {
-                          fresh.isNotEmpty() -> tapFound(fresh, s, freshKeys2)
+                          fresh.isNotEmpty() -> {
+                              val r = fresh[0]
+                              tapOne(r.centerX(), r.centerY())
+                              if (freshKeys2.isNotEmpty()) markKey(freshKeys2[0])
+                              tapCount++
+                              recordStats(1)
+                              pendingUnfollow = true
+                              handler.postDelayed({ if (running && s == session) round(s) }, 700)
+                          }
                           cooled > 0 && loadWaitStreak < 2 -> waitForFresh(s)
                           else -> afterTaps(s)
                       }
@@ -4985,6 +4956,14 @@ jobs:
                       pinkFallback(cb)
                       return
                   }
+                  // Unfollow Both mode: text na mile to halke grey Following/
+                  // Friends buttons rang se dhoondo (Follow ke pink ki tarah).
+                  // Sirf Both mein, kyunke rang se Following/Friends alag nahi hote.
+                  val ufBoth = (prefs.getString("ufT", "both") ?: "both") == "both"
+                  if (isUnf() && ufBoth && !prefs.getBoolean("nfMode", false)) {
+                      greyFallback(cb)
+                      return
+                  }
                   cb(ArrayList<Rect>())
               }
 
@@ -4998,6 +4977,28 @@ jobs:
                           bmp.recycle()
                           val topSafe = (resources.displayMetrics.heightPixels * 0.15f).toInt()
                   val good = blobs.filter { r -> buttonSizedOk(r) && edgeOk(r) && r.top >= topSafe }
+                          cb(good.sortedWith(compareBy<Rect>({ it.top }, { it.left })))
+                      }
+                  }
+              }
+
+              // Following/Friends ke halke grey buttons rang se dhoondo
+              private fun greyFallback(cb: (List<Rect>) -> Unit) {
+                  screenshotScaled { bmp, scaleBack ->
+                      if (bmp == null) {
+                          cb(ArrayList<Rect>())
+                      } else {
+                          val blobs = findBlobs(bmp, Color.rgb(241, 241, 242), scaleBack)
+                          bmp.recycle()
+                          val dm = resources.displayMetrics
+                          val topSafe = (dm.heightPixels * 0.16f).toInt()
+                          val good = blobs.filter { r ->
+                              val wDp = r.width() / dm.density
+                              val hDp = r.height() / dm.density
+                              wDp in 64f..175f && hDp in 26f..56f &&
+                                  r.centerX() >= dm.widthPixels * 0.68f &&
+                                  edgeOk(r) && r.top >= topSafe
+                          }
                           cb(good.sortedWith(compareBy<Rect>({ it.top }, { it.left })))
                       }
                   }
@@ -5048,13 +5049,13 @@ jobs:
                   val dm = resources.displayMetrics
                   val wDp = r.width() / dm.density
                   val hDp = r.height() / dm.density
-                  return wDp >= 36f && wDp <= dm.widthPixels / dm.density * 0.6f && hDp >= 14f && hDp <= 72f && r.centerX() >= dm.widthPixels * 0.55f
+                  return wDp >= 32f && wDp <= dm.widthPixels / dm.density * 0.6f && hDp >= 11f && hDp <= 72f && r.centerX() >= dm.widthPixels * 0.55f
               }
 
               private fun collectText(node: AccessibilityNodeInfo, words: List<String>, out: MutableList<Pair<Rect, String>>, screen: Rect) {
                   if (scanLeft-- <= 0) return
                   if (node.packageName?.toString() == packageName) return
-                  if (node.isVisibleToUser) {
+                  if (true) {
                       if (!scanBlocked && (hasBlockPhrase(node.text) || hasBlockPhrase(node.contentDescription))) {
                           scanBlocked = true
                       }
