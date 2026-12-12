@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 22
-                  versionName = "3.1"
+                  versionCode = 25
+                  versionName = "3.4"
               }
 
               compileOptions {
@@ -136,10 +136,10 @@ jobs:
 
 
                   <activity-alias
-                      android:name=".IconNeon"
+                      android:name=".Icon01"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_neon"
+                      android:icon="@drawable/tapx_icon_01"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -147,11 +147,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconOcean"
+                      android:name=".Icon02"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_ocean"
+                      android:icon="@drawable/tapx_icon_02"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -159,11 +160,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconEmerald"
+                      android:name=".Icon03"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_emerald"
+                      android:icon="@drawable/tapx_icon_03"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -171,11 +173,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconSunset"
+                      android:name=".Icon04"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_sunset"
+                      android:icon="@drawable/tapx_icon_04"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -183,11 +186,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconRose"
+                      android:name=".Icon05"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_rose"
+                      android:icon="@drawable/tapx_icon_05"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -195,11 +199,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconGold"
+                      android:name=".Icon06"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_gold"
+                      android:icon="@drawable/tapx_icon_06"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -207,11 +212,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconCrimson"
+                      android:name=".Icon07"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_crimson"
+                      android:icon="@drawable/tapx_icon_07"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -219,11 +225,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconCyber"
+                      android:name=".Icon08"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_cyber"
+                      android:icon="@drawable/tapx_icon_08"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -231,11 +238,12 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconMono"
+                      android:name=".Icon09"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_mono"
+                      android:icon="@drawable/tapx_icon_09"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -243,11 +251,402 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity-alias>
+
                   <activity-alias
-                      android:name=".IconCandy"
+                      android:name=".Icon10"
                       android:enabled="false"
                       android:exported="true"
-                      android:icon="@drawable/ic_app_candy"
+                      android:icon="@drawable/tapx_icon_10"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon11"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_11"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon12"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_12"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon13"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_13"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon14"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_14"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon15"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_15"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon16"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_16"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon17"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_17"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon18"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_18"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon19"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_19"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon20"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_20"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon21"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_21"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon22"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_22"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon23"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_23"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon24"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_24"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon25"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_25"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon26"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_26"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon27"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_27"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon28"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_28"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon29"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_29"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon30"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_30"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon31"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_31"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon32"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_32"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon33"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_33"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon34"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_34"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon35"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_35"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon36"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_36"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon37"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_37"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon38"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_38"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon39"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_39"
+                      android:label="TapX"
+                      android:targetActivity=".MainActivity">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity-alias>
+
+                  <activity-alias
+                      android:name=".Icon40"
+                      android:enabled="false"
+                      android:exported="true"
+                      android:icon="@drawable/tapx_icon_40"
                       android:label="TapX"
                       android:targetActivity=".MainActivity">
                       <intent-filter>
@@ -532,125 +931,8 @@ jobs:
           EOF
 
 
-          cat > app/src/main/res/drawable/ic_app_neon.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#7C3AED"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_ocean.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#0284C7"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_emerald.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#059669"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_sunset.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#EA580C"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_rose.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#DB2777"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_gold.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#D97706"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_crimson.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#E11D48"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_cyber.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#0D9488"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_mono.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#404040"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_app_candy.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#EC4899"
-                  android:pathData="M54,4a50,50 0 1,0 0.001,0z" />
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M44,34 L76,54 L44,74 Z" />
-          </vector>
-          EOF
+          # App icon options: repo ke icons/ folder se 40 TapX icons
+          cp icons/tapx_icon_*.png app/src/main/res/drawable-nodpi/
 
           cat > app/src/main/java/com/sheraxkhan/tapx/MainActivity.kt << 'EOF'
           package com.sheraxkhan.tapx
@@ -3086,7 +3368,7 @@ jobs:
                       render()
                   })
                   root.addView(langCard, lp(MATCH, WRAP, 0f, 12))
-                  root.addView(linkCard("\uD83C\uDFA8", "App Icon", "10 icon options") { nav("icons") }, lp(MATCH, WRAP, 0f, 12))
+                  root.addView(linkCard("\uD83C\uDFA8", "App Icon", "40 icon options") { nav("icons") }, lp(MATCH, WRAP, 0f, 12))
 
                   root.addView(tv("Automation Settings", 15f, cCyan, true), lp(MATCH, WRAP, 0f, 8))
                   val tog = card()
@@ -3274,14 +3556,10 @@ jobs:
                   screenHeader(root, "App Icon", "settings")
                   val sub = tv("Jo icon pasand aye us par tap karein. Phone ki home screen par TapX ka icon badal jayega.", 13f, cMuted, false)
                   root.addView(sub, lp(MATCH, WRAP, 0f, 12))
-                  val iconOptions = listOf(
-                      Triple("Neon", "IconNeon", "#7C3AED"), Triple("Ocean", "IconOcean", "#0284C7"),
-                      Triple("Emerald", "IconEmerald", "#059669"), Triple("Sunset", "IconSunset", "#EA580C"),
-                      Triple("Rose", "IconRose", "#DB2777"), Triple("Gold", "IconGold", "#D97706"),
-                      Triple("Crimson", "IconCrimson", "#E11D48"), Triple("Cyber", "IconCyber", "#0D9488"),
-                      Triple("Mono", "IconMono", "#404040"), Triple("Candy", "IconCandy", "#EC4899")
-                  )
-                  val current = prefs.getString("appIcon", "IconNeon") ?: "IconNeon"
+                  val iconOptions = (1..40).map { i ->
+                      Triple("Style " + i, "Icon" + String.format("%02d", i), "#8B2FFF")
+                  }
+                  val current = prefs.getString("appIcon", "Icon01") ?: "Icon01"
                   var row = rowC()
                   var inRow = 0
                   for ((name, comp, colorHex) in iconOptions) {
@@ -3289,14 +3567,19 @@ jobs:
                       cell.gravity = Gravity.CENTER_HORIZONTAL
                       cell.setPadding(dp(6), dp(10), dp(6), dp(10))
                       if (comp == current) cell.background = selectedCardBg()
-                      val circle = tv("\u25B6", 26f, Color.WHITE, true)
-                      circle.gravity = Gravity.CENTER
-                      val cbg = GradientDrawable()
-                      cbg.shape = GradientDrawable.OVAL
-                      cbg.setColor(col(colorHex))
-                      cbg.setStroke(dp(2), cCyan)
-                      circle.background = cbg
-                      cell.addView(circle, LinearLayout.LayoutParams(dp(64), dp(64)))
+                      val iconIv = ImageView(this)
+                      val resId = resources.getIdentifier(
+                          "tapx_icon_" + comp.removePrefix("Icon"), "drawable", packageName
+                      )
+                      if (resId != 0) iconIv.setImageResource(resId)
+                      iconIv.scaleType = ImageView.ScaleType.CENTER_CROP
+                      val ibg = GradientDrawable()
+                      ibg.cornerRadius = dp(16).toFloat()
+                      ibg.setColor(col("#070514"))
+                      ibg.setStroke(dp(2), cCyan)
+                      iconIv.background = ibg
+                      iconIv.clipToOutline = true
+                      cell.addView(iconIv, LinearLayout.LayoutParams(dp(72), dp(72)))
                       val nameTv = tv(name, 13f, cText, comp == current)
                       nameTv.gravity = Gravity.CENTER
                       nameTv.setPadding(0, dp(6), 0, 0)
@@ -3930,6 +4213,7 @@ jobs:
 
               private var panel: LinearLayout? = null
               private var panelLp: WindowManager.LayoutParams? = null
+              private var moveBtnRef: Button? = null
               private var body: LinearLayout? = null
               private lateinit var startBtn: Button
               private lateinit var autoBtn: Button
@@ -4429,43 +4713,17 @@ jobs:
                   actLbl.textSize = 9f
                   actLbl.gravity = Gravity.CENTER
                   root.addView(actLbl)
-                  // Position control: panel ko left/right/upar/neeche karein
-                  fun movePanel(dx: Int, dy: Int, toEdgeX: Int) {
-                      val lp2 = panelLp ?: return
-                      val dm2 = resources.displayMetrics
-                      if (toEdgeX == 0) lp2.x = dp(6)
-                      else if (toEdgeX == 1) lp2.x = dm2.widthPixels - dp(90)
-                      else lp2.x = (lp2.x + dx).coerceIn(0, dm2.widthPixels - dp(84))
-                      lp2.y = (lp2.y + dy).coerceIn(0, dm2.heightPixels - dp(200))
-                      try { wm.updateViewLayout(panel, lp2) } catch (e: Exception) { }
-                      prefs.edit().putInt("panelX", lp2.x).putInt("panelY", lp2.y).apply()
-                  }
-                  val posRow1 = LinearLayout(this)
-                  posRow1.orientation = LinearLayout.HORIZONTAL
-                  posRow1.gravity = Gravity.CENTER
-                  val leftBtn = iconBtn("\u25C0", "#1E1145", "#F15BFF", 13f)
-                  leftBtn.setOnClickListener { movePanel(0, 0, 0) }
-                  posRow1.addView(leftBtn, iconParams(36))
-                  val rightBtn = iconBtn("\u25B6", "#1E1145", "#F15BFF", 13f)
-                  rightBtn.setOnClickListener { movePanel(0, 0, 1) }
-                  posRow1.addView(rightBtn, iconParams(36))
-                  root.addView(posRow1)
-                  val posRow2 = LinearLayout(this)
-                  posRow2.orientation = LinearLayout.HORIZONTAL
-                  posRow2.gravity = Gravity.CENTER
-                  val upBtn = iconBtn("\u25B2", "#1E1145", "#F15BFF", 13f)
-                  upBtn.setOnClickListener { movePanel(0, -dp(90), -1) }
-                  posRow2.addView(upBtn, iconParams(36))
-                  val downBtn = iconBtn("\u25BC", "#1E1145", "#F15BFF", 13f)
-                  downBtn.setOnClickListener { movePanel(0, dp(90), -1) }
-                  posRow2.addView(downBtn, iconParams(36))
-                  root.addView(posRow2)
-                  val posLbl = TextView(this)
-                  posLbl.text = "position"
-                  posLbl.setTextColor(Color.parseColor("#C4B5FD"))
-                  posLbl.textSize = 9f
-                  posLbl.gravity = Gravity.CENTER
-                  root.addView(posLbl)
+                  // Move handle: isay pakar kar panel jahan marzi le jayein
+                  val moveBtn = iconBtn("\u2725", "#1E1145", "#F15BFF", 18f)
+                  moveBtnRef = moveBtn
+                  root.addView(moveBtn, iconParams(44))
+                  val moveLbl = TextView(this)
+                  moveLbl.text = "move"
+                  moveLbl.setTextColor(Color.parseColor("#C4B5FD"))
+                  moveLbl.textSize = 9f
+                  moveLbl.gravity = Gravity.CENTER
+                  root.addView(moveLbl)
+
                   timerLabel = TextView(this)
                   timerLabel!!.setTextColor(Color.WHITE)
                   timerLabel!!.textSize = 11f
@@ -4582,6 +4840,7 @@ jobs:
                          else dp(140)
                   panelLp = lp
                   makeDraggable(countLabel!!, root, lp)
+                  moveBtnRef?.let { makeDraggable(it, root, lp) }
                   wm.addView(root, lp)
                   panel = root
                   if (prefs.getBoolean("panelOff", false)) root.visibility = View.GONE
