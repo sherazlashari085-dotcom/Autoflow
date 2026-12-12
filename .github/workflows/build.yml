@@ -8,9 +8,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 25
-                  versionName = "3.4"
+                  versionCode = 26
+                  versionName = "3.5"
               }
 
               compileOptions {
@@ -931,8 +931,17 @@ jobs:
           EOF
 
 
-          # App icon options: repo ke icons/ folder se 40 TapX icons
-          cp icons/tapx_icon_*.png app/src/main/res/drawable-nodpi/
+          # App icon options: repo ke icons/ folder se 40 TapX icons.
+          # Agar icons folder upload nahi hua to build fail nahi hoga,
+          # placeholder icon lag jayega (asli icons ke liye folder upload karein).
+          if ls icons/tapx_icon_*.png >/dev/null 2>&1; then
+            cp icons/tapx_icon_*.png app/src/main/res/drawable-nodpi/
+          else
+            echo "WARNING: icons folder nahi mila, placeholder icons lag rahe hain"
+            for i in $(seq -w 1 40); do
+              echo "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABT0lEQVR42u3cwQ3CQAxEUUBUQDnQGpyojXKgBg6cERLK2n+sPyU8jZNdR8r+en7uzPccJBBIIIEEEkgggQQyAgkkkEACCSSQQEYggQQSSCCBBBLIlALdHyeBfhtlMfWMWJBR2zMopUrND2k+E+ItRjaivOaxVWKdg4BGuIMirUrQkzSHCX3VIBjR72LtVcq4rDYyJd3mW4zC1h31VYrcB1UyBS/MaoyyN4oFVZqwcl1qNGQnva5Ko5b2K5gGftXY1mjmZ58Nq3QcCXS7vGxQhc60Bm1LMwpoBc2cEVunE9+gpTTxDSrQSW1QDU0kUCVN3ojV68Q0qIUmA6iRJmDE2nW4DSLQQIE4NMQRo+mAGgSkATUIq9PfIDJNMxCfpnPEUnQaGhRE88ne3wTOuc0LJJBAAglkBBJIIIEEEkgggYxAAgkkkEACCSSQQEagf/MGRn5aZ2GulHcAAAAASUVORK5CYII=" | base64 -d > app/src/main/res/drawable-nodpi/tapx_icon_$i.png
+            done
+          fi
 
           cat > app/src/main/java/com/sheraxkhan/tapx/MainActivity.kt << 'EOF'
           package com.sheraxkhan.tapx
