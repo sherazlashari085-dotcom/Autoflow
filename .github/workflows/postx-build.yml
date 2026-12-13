@@ -1,0 +1,2521 @@
+name: Build PostX
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Create project files
+        run: |
+          mkdir -p app/src/main/java/com/sheraxkhan/postx
+          mkdir -p app/src/main/res/xml
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+
+          cat > app/build.gradle.kts << 'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.sheraxkhan.postx"
+              compileSdk = 34
+
+              signingConfigs {
+                  create("fixed") {
+                      storeFile = file("fixed.keystore")
+                      storePassword = "postx123"
+                      keyAlias = "postx"
+                      keyPassword = "postx123"
+                      storeType = "pkcs12"
+                  }
+              }
+              buildTypes {
+                  getByName("debug") {
+                      signingConfig = signingConfigs.getByName("fixed")
+                  }
+              }
+
+              defaultConfig {
+                  applicationId = "com.sheraxkhan.postx"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 3
+                  versionName = "1.2"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+              <queries>
+                  <package android:name="com.zhiliaoapp.musically" />
+                  <package android:name="com.ss.android.ugc.trill" />
+                  <package android:name="com.zhiliaoapp.musically.go" />
+              </queries>
+
+              <application
+                  android:allowBackup="false"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:label="PostX"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name=".PostActivity"
+                      android:exported="false"
+                      android:excludeFromRecents="true"
+                      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+                  <service
+                      android:name=".PostService"
+                      android:exported="true"
+                      android:label="PostX"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service" />
+                  </service>
+
+                  <receiver
+                      android:name=".AlarmReceiver"
+                      android:exported="false" />
+
+                  <receiver
+                      android:name=".BootReceiver"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      </intent-filter>
+                  </receiver>
+
+                  <provider
+                      android:name=".FileServeProvider"
+                      android:authorities="com.sheraxkhan.postx.files"
+                      android:exported="true"
+                      android:grantUriPermissions="true" />
+
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/postx/Config.kt << 'EOF'
+          package com.sheraxkhan.postx
+
+          import android.content.Context
+          import android.content.SharedPreferences
+          import android.net.Uri
+          import android.provider.DocumentsContract
+          import java.text.SimpleDateFormat
+          import java.util.Calendar
+          import java.util.Date
+          import java.util.Locale
+          import java.security.MessageDigest
+          import java.io.FileInputStream
+
+          data class Img(val docId: String, val name: String, val size: Long, val uri: Uri) {
+              val key: String get() = docId + "|" + name + "|" + size
+          }
+
+          object Config {
+              val TIKTOK_PACKAGES = listOf(
+                  "com.zhiliaoapp.musically",
+                  "com.ss.android.ugc.trill",
+                  "com.zhiliaoapp.musically.go"
+              )
+              val GAP_OPTIONS = listOf(5, 10, 15, 30, 45, 60, 90, 120)
+
+              fun prefs(ctx: Context): SharedPreferences =
+                  ctx.getSharedPreferences("postx", Context.MODE_PRIVATE)
+
+              fun getFolderUri(ctx: Context): String = prefs(ctx).getString("folderUri", "") ?: ""
+              fun setFolder(ctx: Context, uri: String, name: String) {
+                  prefs(ctx).edit().putString("folderUri", uri).putString("folderName", name).apply()
+              }
+              fun folderName(ctx: Context): String = prefs(ctx).getString("folderName", "") ?: ""
+
+              fun perPost(ctx: Context): Int = prefs(ctx).getInt("perPost", 7).coerceIn(5, 10)
+              fun setPerPost(ctx: Context, v: Int) { prefs(ctx).edit().putInt("perPost", v.coerceIn(5, 10)).apply() }
+
+              fun perDay(ctx: Context): Int = prefs(ctx).getInt("perDay", 20).coerceIn(1, 30)
+              fun setPerDay(ctx: Context, v: Int) { prefs(ctx).edit().putInt("perDay", v.coerceIn(1, 30)).apply() }
+
+              fun gapMin(ctx: Context): Int {
+                  val g = prefs(ctx).getInt("gapMin", 30)
+                  return if (GAP_OPTIONS.contains(g)) g else 30
+              }
+              fun setGapMin(ctx: Context, v: Int) { prefs(ctx).edit().putInt("gapMin", v).apply() }
+
+              fun startHour(ctx: Context): Int = prefs(ctx).getInt("startHour", 9)
+              fun startMinute(ctx: Context): Int = prefs(ctx).getInt("startMinute", 0)
+              fun setStartTime(ctx: Context, h: Int, m: Int) {
+                  prefs(ctx).edit().putInt("startHour", h).putInt("startMinute", m).apply()
+              }
+
+              fun caption(ctx: Context): String = prefs(ctx).getString("caption", "") ?: ""
+              fun setCaption(ctx: Context, v: String) { prefs(ctx).edit().putString("caption", v).apply() }
+
+              // Multiple captions separated by a line containing only ---
+              fun captions(ctx: Context): List<String> {
+                  val raw = caption(ctx)
+                  if (raw.isBlank()) return emptyList()
+                  val parts = ArrayList<String>()
+                  val cur = StringBuilder()
+                  for (line in raw.lines()) {
+                      if (line.trim() == "---") {
+                          val t = cur.toString().trim()
+                          if (t.isNotEmpty()) parts.add(t)
+                          cur.setLength(0)
+                      } else {
+                          if (cur.isNotEmpty()) cur.append("\n")
+                          cur.append(line)
+                      }
+                  }
+                  val last = cur.toString().trim()
+                  if (last.isNotEmpty()) parts.add(last)
+                  return parts
+              }
+              fun captionIndex(ctx: Context): Int = prefs(ctx).getInt("captionIndex", 0)
+              fun advanceCaption(ctx: Context) {
+                  prefs(ctx).edit().putInt("captionIndex", captionIndex(ctx) + 1).apply()
+              }
+              fun pendingCaption(ctx: Context): String = prefs(ctx).getString("pendingCaption", "") ?: ""
+              fun setPendingCaption(ctx: Context, v: String) {
+                  prefs(ctx).edit().putString("pendingCaption", v).apply()
+              }
+
+              fun randomGap(ctx: Context): Boolean = prefs(ctx).getBoolean("randomGap", true)
+              fun setRandomGap(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("randomGap", v).apply() }
+
+              fun retryCount(ctx: Context): Int = prefs(ctx).getInt("retryCount", 0)
+              fun setRetryCount(ctx: Context, v: Int) { prefs(ctx).edit().putInt("retryCount", v).apply() }
+
+              fun lowAlertDate(ctx: Context): String = prefs(ctx).getString("lowAlertDate", "") ?: ""
+              fun setLowAlertDate(ctx: Context, v: String) { prefs(ctx).edit().putString("lowAlertDate", v).apply() }
+
+              // ---- Sleep time: no scheduled posts inside this window ----
+              fun sleepEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("sleepEnabled", true)
+              fun setSleepEnabled(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("sleepEnabled", v).apply() }
+              fun sleepStartHour(ctx: Context): Int = prefs(ctx).getInt("sleepStartHour", 1)
+              fun sleepStartMinute(ctx: Context): Int = prefs(ctx).getInt("sleepStartMinute", 0)
+              fun sleepEndHour(ctx: Context): Int = prefs(ctx).getInt("sleepEndHour", 7)
+              fun sleepEndMinute(ctx: Context): Int = prefs(ctx).getInt("sleepEndMinute", 0)
+              fun setSleepStart(ctx: Context, h: Int, m: Int) {
+                  prefs(ctx).edit().putInt("sleepStartHour", h).putInt("sleepStartMinute", m).apply()
+              }
+              fun setSleepEnd(ctx: Context, h: Int, m: Int) {
+                  prefs(ctx).edit().putInt("sleepEndHour", h).putInt("sleepEndMinute", m).apply()
+              }
+
+              fun inSleepWindow(ctx: Context, time: Long): Boolean {
+                  if (!sleepEnabled(ctx)) return false
+                  val cal = Calendar.getInstance()
+                  cal.timeInMillis = time
+                  val mins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                  val start = sleepStartHour(ctx) * 60 + sleepStartMinute(ctx)
+                  val end = sleepEndHour(ctx) * 60 + sleepEndMinute(ctx)
+                  if (start == end) return false
+                  return if (start < end) mins in start until end else mins >= start || mins < end
+              }
+
+              // If time falls in the sleep window, move it to sleep end.
+              fun pushOutOfSleep(ctx: Context, time: Long): Long {
+                  if (!inSleepWindow(ctx, time)) return time
+                  val cal = Calendar.getInstance()
+                  cal.timeInMillis = time
+                  val mins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                  val start = sleepStartHour(ctx) * 60 + sleepStartMinute(ctx)
+                  val end = sleepEndHour(ctx) * 60 + sleepEndMinute(ctx)
+                  // Window wraps midnight and we are in the evening part -> end is tomorrow.
+                  if (start > end && mins >= start) cal.add(Calendar.DAY_OF_YEAR, 1)
+                  cal.set(Calendar.HOUR_OF_DAY, sleepEndHour(ctx))
+                  cal.set(Calendar.MINUTE, sleepEndMinute(ctx))
+                  cal.set(Calendar.SECOND, 0)
+                  cal.set(Calendar.MILLISECOND, 0)
+                  return cal.timeInMillis
+              }
+
+              // ---- Image size auto-fix (1080x1920) ----
+              fun imageFix(ctx: Context): Boolean = prefs(ctx).getBoolean("imageFix", true)
+              fun setImageFix(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("imageFix", v).apply() }
+
+              // ---- Pause for today ----
+              fun pausedToday(ctx: Context): Boolean =
+                  (prefs(ctx).getString("pauseDate", "") ?: "") == todayKey()
+              fun setPausedToday(ctx: Context, v: Boolean) {
+                  prefs(ctx).edit().putString("pauseDate", if (v) todayKey() else "").apply()
+              }
+
+              // ---- Duplicate check (content hash) ----
+              fun postedHashes(ctx: Context): MutableSet<String> =
+                  HashSet(prefs(ctx).getStringSet("postedHashes", emptySet()) ?: emptySet())
+              fun savePostedHashes(ctx: Context, set: Set<String>) {
+                  prefs(ctx).edit().putStringSet("postedHashes", HashSet(set)).apply()
+              }
+              fun pendingHashes(ctx: Context): List<String> =
+                  (prefs(ctx).getString("pendingHashes", "") ?: "").split("\n").filter { it.isNotEmpty() }
+              fun setPendingHashes(ctx: Context, hashes: List<String>) {
+                  prefs(ctx).edit().putString("pendingHashes", hashes.joinToString("\n")).apply()
+              }
+
+              private fun loadHashCache(ctx: Context): MutableMap<String, String> {
+                  val map = HashMap<String, String>()
+                  val raw = prefs(ctx).getString("hashCache", "") ?: ""
+                  for (line in raw.split("\n")) {
+                      val i = line.lastIndexOf('\t')
+                      if (i > 0) map[line.substring(0, i)] = line.substring(i + 1)
+                  }
+                  return map
+              }
+              private fun saveHashCache(ctx: Context, map: Map<String, String>) {
+                  val raw = map.entries.joinToString("\n") { it.key + "\t" + it.value }
+                  prefs(ctx).edit().putString("hashCache", raw).apply()
+              }
+
+              // Content hash of an image: SHA-256 over size + first/middle/last
+              // chunks (full file when small). Cached in prefs by image key.
+              fun hashOf(ctx: Context, img: Img, cache: MutableMap<String, String>? = null): String {
+                  val c = cache ?: loadHashCache(ctx)
+                  c[img.key]?.let { return it }
+                  var hash = ""
+                  try {
+                      val md = MessageDigest.getInstance("SHA-256")
+                      md.update(img.size.toString().toByteArray(Charsets.UTF_8))
+                      val chunk = 64 * 1024
+                      val pfd = ctx.contentResolver.openFileDescriptor(img.uri, "r")
+                      if (pfd != null) {
+                          pfd.use { fd ->
+                              val fis = FileInputStream(fd.fileDescriptor)
+                              val ch = fis.channel
+                              val len = try { ch.size() } catch (e: Exception) { img.size }
+                              val positions: List<Long> = if (len <= chunk * 3L) {
+                                  listOf(0L)
+                              } else {
+                                  listOf(0L, len / 2 - chunk / 2, len - chunk)
+                              }
+                              val buf = ByteArray(chunk)
+                              for (pos in positions) {
+                                  try { ch.position(pos) } catch (e: Exception) { }
+                                  var read = 0
+                                  val want = if (len <= chunk * 3L) len.toInt() else chunk
+                                  while (read < want) {
+                                      val n = fis.read(buf, read, want - read)
+                                      if (n <= 0) break
+                                      read += n
+                                  }
+                                  if (read > 0) md.update(buf, 0, read)
+                              }
+                          }
+                      }
+                      hash = md.digest().joinToString("") { "%02x".format(it) }
+                  } catch (e: Exception) {
+                      hash = ""
+                  }
+                  if (hash.isNotEmpty()) {
+                      c[img.key] = hash
+                      if (cache == null) saveHashCache(ctx, c)
+                  }
+                  return hash
+              }
+
+              // Next slideshow images: unposted, and not a duplicate (same content
+              // hash) of anything already posted/skipped or of each other. Hashes
+              // are computed lazily only for candidates, then cached.
+              fun nextSlideshow(ctx: Context): List<Img> {
+                  val need = perPost(ctx)
+                  val remaining = remainingImages(ctx)
+                  if (remaining.isEmpty()) return emptyList()
+                  val postedH = postedHashes(ctx)
+                  val cache = loadHashCache(ctx)
+                  val picked = ArrayList<Img>()
+                  val pickedHashes = HashSet<String>()
+                  val dupKeys = ArrayList<String>()
+                  for (img in remaining) {
+                      if (picked.size >= need) break
+                      val h = hashOf(ctx, img, cache)
+                      if (h.isNotEmpty() && (postedH.contains(h) || pickedHashes.contains(h))) {
+                          dupKeys.add(img.key)
+                          continue
+                      }
+                      if (h.isNotEmpty()) pickedHashes.add(h)
+                      picked.add(img)
+                  }
+                  saveHashCache(ctx, cache)
+                  if (dupKeys.isNotEmpty()) {
+                      val posted = postedSet(ctx)
+                      posted.addAll(dupKeys)
+                      savePosted(ctx, posted)
+                  }
+                  return picked
+              }
+
+              // ---- History (last 50 post records, newest first) ----
+              fun addHistory(ctx: Context, count: Int, caption: String, success: Boolean, error: String) {
+                  fun clean(s: String): String =
+                      s.replace("|", " ").replace("\n", " ").trim().take(120)
+                  val firstLine = caption.lines().firstOrNull { it.isNotBlank() } ?: ""
+                  val rec = System.currentTimeMillis().toString() + "|" + count + "|" +
+                      (if (success) "1" else "0") + "|" + clean(firstLine) + "|" + clean(error)
+                  val list = historyRaw(ctx).toMutableList()
+                  list.add(0, rec)
+                  while (list.size > 50) list.removeAt(list.size - 1)
+                  prefs(ctx).edit().putString("history", list.joinToString("\n")).apply()
+              }
+              fun historyRaw(ctx: Context): List<String> =
+                  (prefs(ctx).getString("history", "") ?: "").split("\n").filter { it.isNotEmpty() }
+
+              fun enabled(ctx: Context): Boolean = prefs(ctx).getBoolean("enabled", false)
+              fun setEnabled(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("enabled", v).apply() }
+
+              fun postedSet(ctx: Context): MutableSet<String> =
+                  HashSet(prefs(ctx).getStringSet("posted", emptySet()) ?: emptySet())
+
+              fun savePosted(ctx: Context, set: Set<String>) {
+                  prefs(ctx).edit().putStringSet("posted", HashSet(set)).apply()
+              }
+              fun clearPosted(ctx: Context) {
+                  prefs(ctx).edit().remove("posted").remove("postedHashes").apply()
+              }
+
+              fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+              fun todayCount(ctx: Context): Int {
+                  val p = prefs(ctx)
+                  if ((p.getString("todayDate", "") ?: "") != todayKey()) {
+                      p.edit().putString("todayDate", todayKey()).putInt("todayCount", 0).apply()
+                      return 0
+                  }
+                  return p.getInt("todayCount", 0)
+              }
+              fun incToday(ctx: Context) {
+                  val c = todayCount(ctx)
+                  prefs(ctx).edit().putString("todayDate", todayKey()).putInt("todayCount", c + 1).apply()
+              }
+
+              fun stage(ctx: Context): String = prefs(ctx).getString("stage", "idle") ?: "idle"
+              fun setStage(ctx: Context, s: String) {
+                  prefs(ctx).edit().putString("stage", s)
+                      .putLong("stageStart", if (s == "idle") 0L else System.currentTimeMillis()).apply()
+              }
+              fun stageStart(ctx: Context): Long = prefs(ctx).getLong("stageStart", 0L)
+
+              fun pendingKeys(ctx: Context): List<String> =
+                  (prefs(ctx).getString("pendingKeys", "") ?: "").split("\n").filter { it.isNotEmpty() }
+              fun setPendingKeys(ctx: Context, keys: List<String>) {
+                  prefs(ctx).edit().putString("pendingKeys", keys.joinToString("\n")).apply()
+              }
+
+              fun captionDone(ctx: Context): Boolean = prefs(ctx).getBoolean("captionDone", false)
+              fun setCaptionDone(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("captionDone", v).apply() }
+
+              fun lastResult(ctx: Context): String = prefs(ctx).getString("lastResult", "Ready") ?: "Ready"
+              fun setLastResult(ctx: Context, v: String) { prefs(ctx).edit().putString("lastResult", v).apply() }
+
+              fun nextTime(ctx: Context): Long = prefs(ctx).getLong("nextTime", 0L)
+              fun setNextTime(ctx: Context, v: Long) { prefs(ctx).edit().putLong("nextTime", v).apply() }
+
+              fun fmtTime(t: Long): String =
+                  if (t <= 0L) "-" else SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(t))
+
+              fun startOfDayPlus(ctx: Context, dayOffset: Int): Long {
+                  val cal = Calendar.getInstance()
+                  cal.add(Calendar.DAY_OF_YEAR, dayOffset)
+                  cal.set(Calendar.HOUR_OF_DAY, startHour(ctx))
+                  cal.set(Calendar.MINUTE, startMinute(ctx))
+                  cal.set(Calendar.SECOND, 0)
+                  cal.set(Calendar.MILLISECOND, 0)
+                  return cal.timeInMillis
+              }
+
+              // List image files in the selected folder, sorted by name.
+              fun listImages(ctx: Context): List<Img> {
+                  val treeStr = getFolderUri(ctx)
+                  if (treeStr.isEmpty()) return emptyList()
+                  val tree = Uri.parse(treeStr)
+                  val out = ArrayList<Img>()
+                  try {
+                      val rootId = DocumentsContract.getTreeDocumentId(tree)
+                      val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId)
+                      val cols = arrayOf(
+                          DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                          DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                          DocumentsContract.Document.COLUMN_MIME_TYPE,
+                          DocumentsContract.Document.COLUMN_SIZE
+                      )
+                      ctx.contentResolver.query(childrenUri, cols, null, null, null)?.use { cur ->
+                          while (cur.moveToNext()) {
+                              val docId = cur.getString(0) ?: continue
+                              val name = cur.getString(1) ?: continue
+                              val mime = cur.getString(2) ?: ""
+                              val size = if (cur.isNull(3)) 0L else cur.getLong(3)
+                              val lower = name.lowercase(Locale.US)
+                              val isImg = mime.startsWith("image/") || lower.endsWith(".jpg") ||
+                                  lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp")
+                              if (!isImg) continue
+                              val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, docId)
+                              out.add(Img(docId, name, size, docUri))
+                          }
+                      }
+                  } catch (e: Exception) {
+                      setLastResult(ctx, "Folder read error: " + (e.message ?: "unknown"))
+                  }
+                  out.sortBy { it.name.lowercase(Locale.US) }
+                  return out
+              }
+
+              fun remainingImages(ctx: Context): List<Img> {
+                  val posted = postedSet(ctx)
+                  return listImages(ctx).filter { !posted.contains(it.key) }
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/postx/License.kt << 'EOF'
+          package com.sheraxkhan.postx
+
+          import android.content.Context
+          import android.provider.Settings
+          import java.security.MessageDigest
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
+          import javax.crypto.Mac
+          import javax.crypto.spec.SecretKeySpec
+          import kotlin.math.ceil
+
+          // =====================================================================
+          // PostX membership — a brand-new system, designed only for PostX.
+          //
+          // Device ID : PXID-XXXX-XXXX-XXXX   (12 Crockford base32 chars)
+          // License   : PXK2-XXXXX-XXXXX-XXXXX-XXXXX (20 Crockford base32 chars)
+          //
+          // Key body is a bit-packed payload plus a truncated HMAC-SHA256:
+          //   payload (35 bits = 7 chars): version(4) | plan(4) | serial(22) | pad(5)
+          //   tag     (65 bits = 13 chars): HMAC-SHA256(secret,
+          //             "PXK2|<deviceId12>|<payload7>") truncated
+          // Activating extends membership from max(now, current expiry) by the
+          // plan duration; every serial can be activated only once per device.
+          // =====================================================================
+          object License {
+
+              private const val SECRET = "pxk2!PostX#SherazLashari\$hmac-secret-2026-7Q4M9"
+              private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+              private const val DAY_MS = 24L * 60L * 60L * 1000L
+              const val TRIAL_DAYS = 7
+              const val WHATSAPP = "923458017143"
+
+              data class Plan(val code: Int, val name: String, val days: Int, val price: Int)
+
+              val PLANS = listOf(
+                  Plan(1, "1 Week", 7, 200),
+                  Plan(2, "1 Month", 30, 500),
+                  Plan(3, "3 Months", 90, 1200),
+                  Plan(4, "1 Year", 365, 3000),
+                  Plan(5, "Lifetime", 36500, 0)
+              )
+
+              fun planByCode(code: Int): Plan? = PLANS.firstOrNull { it.code == code }
+
+              // ---------- base32 (Crockford) helpers ----------
+
+              private fun encodeBits(value: Long, bits: Int): String {
+                  val chars = bits / 5
+                  val sb = StringBuilder()
+                  for (i in chars - 1 downTo 0) {
+                      val idx = ((value shr (i * 5)) and 31L).toInt()
+                      sb.append(ALPHABET[idx])
+                  }
+                  return sb.toString()
+              }
+
+              private fun decodeBits(text: String): Long {
+                  var v = 0L
+                  for (c in text) {
+                      val idx = ALPHABET.indexOf(c)
+                      if (idx < 0) return -1L
+                      v = (v shl 5) or idx.toLong()
+                  }
+                  return v
+              }
+
+              private fun bytesToBase32(bytes: ByteArray, chars: Int): String {
+                  // Take the first chars*5 bits of the byte stream, MSB first.
+                  val sb = StringBuilder()
+                  var buffer = 0L
+                  var bitsInBuffer = 0
+                  var byteIdx = 0
+                  while (sb.length < chars) {
+                      while (bitsInBuffer < 5 && byteIdx < bytes.size) {
+                          buffer = (buffer shl 8) or (bytes[byteIdx].toLong() and 0xFF)
+                          bitsInBuffer += 8
+                          byteIdx++
+                      }
+                      val shift = bitsInBuffer - 5
+                      val idx = ((buffer shr shift) and 31L).toInt()
+                      sb.append(ALPHABET[idx])
+                      buffer = buffer and ((1L shl shift) - 1L)
+                      bitsInBuffer = shift
+                  }
+                  return sb.toString()
+              }
+
+              private fun cleanBase32(raw: String): String =
+                  raw.uppercase(Locale.US)
+                      .replace("O", "0").replace("I", "1").replace("L", "1")
+                      .filter { it in ALPHABET }
+
+              // ---------- Device ID: PXID-XXXX-XXXX-XXXX ----------
+
+              fun deviceId(ctx: Context): String {
+                  val androidId = try {
+                      Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID)
+                  } catch (e: Exception) {
+                      null
+                  }
+                  val seed = if (!androidId.isNullOrEmpty()) {
+                      "postx-device-v2::" + androidId
+                  } else {
+                      var s = Config.prefs(ctx).getString("px2_device_seed", "") ?: ""
+                      if (s.isEmpty()) {
+                          s = java.util.UUID.randomUUID().toString()
+                          Config.prefs(ctx).edit().putString("px2_device_seed", s).apply()
+                      }
+                      "postx-device-v2::" + s
+                  }
+                  val digest = MessageDigest.getInstance("SHA-512")
+                      .digest(seed.toByteArray(Charsets.UTF_8))
+                  val body = bytesToBase32(digest, 12)
+                  return "PXID-" + body.chunked(4).joinToString("-")
+              }
+
+              // Canonical 12-char device code, or "" if the input is not a PostX ID.
+              fun normalizeDeviceId(raw: String): String {
+                  var s = raw.uppercase(Locale.US).replace(Regex("[^A-Z0-9]"), "")
+                  if (s.startsWith("PXID")) s = s.substring(4)
+                  s = cleanBase32(s)
+                  return if (s.length == 12) s else ""
+              }
+
+              // ---------- License key: PXK2-XXXXX-XXXXX-XXXXX-XXXXX ----------
+
+              private fun hmacTag(device12: String, payload7: String): String {
+                  val mac = Mac.getInstance("HmacSHA256")
+                  mac.init(SecretKeySpec(SECRET.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+                  val out = mac.doFinal(
+                      ("PXK2|" + device12 + "|" + payload7).toByteArray(Charsets.UTF_8)
+                  )
+                  return bytesToBase32(out, 13)
+              }
+
+              fun makeKey(deviceIdRaw: String, planCode: Int, serial: Long): String {
+                  val device12 = normalizeDeviceId(deviceIdRaw)
+                  require(device12.isNotEmpty()) { "Invalid Device ID" }
+                  val payload = (2L shl 31) or
+                      (planCode.toLong() shl 27) or
+                      ((serial and 0x3FFFFFL) shl 5)
+                  val payload7 = encodeBits(payload, 35)
+                  val body = payload7 + hmacTag(device12, payload7)
+                  return "PXK2-" + body.chunked(5).joinToString("-")
+              }
+
+              data class VerifiedKey(val plan: Plan, val serial: Long)
+
+              fun verifyKey(ctx: Context, rawKey: String): VerifiedKey? {
+                  var s = rawKey.uppercase(Locale.US).replace(Regex("[^A-Z0-9]"), "")
+                  if (s.startsWith("PXK2")) s = s.substring(4)
+                  s = cleanBase32(s)
+                  if (s.length != 20) return null
+                  val payload7 = s.substring(0, 7)
+                  val tag = s.substring(7, 20)
+                  val payload = decodeBits(payload7)
+                  if (payload < 0) return null
+                  val version = (payload shr 31) and 0xFL
+                  if (version != 2L) return null
+                  if ((payload and 0x1FL) != 0L) return null
+                  val plan = planByCode(((payload shr 27) and 0xFL).toInt()) ?: return null
+                  val serial = (payload shr 5) and 0x3FFFFFL
+                  val device12 = normalizeDeviceId(deviceId(ctx))
+                  if (device12.isEmpty()) return null
+                  if (tag != hmacTag(device12, payload7)) return null
+                  return VerifiedKey(plan, serial)
+              }
+
+              // ---------- Trial / membership state (px2_* storage keys) ----------
+
+              private fun nowGuarded(ctx: Context): Long {
+                  val now = System.currentTimeMillis()
+                  val last = Config.prefs(ctx).getLong("px2_last_seen", 0L)
+                  val eff = maxOf(now, last)
+                  if (eff != last) Config.prefs(ctx).edit().putLong("px2_last_seen", eff).apply()
+                  return eff
+              }
+
+              fun trialEnd(ctx: Context): Long {
+                  var first = Config.prefs(ctx).getLong("px2_first_seen", 0L)
+                  if (first == 0L) {
+                      first = System.currentTimeMillis()
+                      Config.prefs(ctx).edit().putLong("px2_first_seen", first).apply()
+                  }
+                  return first + TRIAL_DAYS * DAY_MS
+              }
+
+              fun licenseExpiry(ctx: Context): Long =
+                  Config.prefs(ctx).getLong("px2_member_until", 0L)
+
+              fun isLifetime(ctx: Context): Boolean =
+                  Config.prefs(ctx).getBoolean("px2_lifetime", false)
+
+              fun activeUntil(ctx: Context): Long = maxOf(trialEnd(ctx), licenseExpiry(ctx))
+
+              fun isActive(ctx: Context): Boolean =
+                  isLifetime(ctx) || nowGuarded(ctx) < activeUntil(ctx)
+
+              fun daysLeft(ctx: Context): Int {
+                  if (isLifetime(ctx)) return Int.MAX_VALUE
+                  val diff = activeUntil(ctx) - nowGuarded(ctx)
+                  if (diff <= 0) return 0
+                  return ceil(diff.toDouble() / DAY_MS.toDouble()).toInt()
+              }
+
+              fun isPremium(ctx: Context): Boolean =
+                  isLifetime(ctx) || licenseExpiry(ctx) > nowGuarded(ctx)
+
+              fun statusText(ctx: Context): String {
+                  val fmt = SimpleDateFormat("dd MMM yyyy", Locale.US)
+                  return when {
+                      isLifetime(ctx) -> "Premium: Lifetime ✅"
+                      isPremium(ctx) -> "Premium until " + fmt.format(Date(licenseExpiry(ctx))) +
+                          " (" + daysLeft(ctx) + " days left)"
+                      isActive(ctx) -> "Free trial: " + daysLeft(ctx) + " days left" +
+                          " (ends " + fmt.format(Date(trialEnd(ctx))) + ")"
+                      else -> "Trial ended — buy membership to continue posting"
+                  }
+              }
+
+              fun expiryWarning(ctx: Context): String {
+                  if (isLifetime(ctx) || !isActive(ctx)) return ""
+                  val d = daysLeft(ctx)
+                  return if (d <= 3) {
+                      "⚠ " + (if (isPremium(ctx)) "Membership" else "Free trial") +
+                          " ends in " + d + " day" + (if (d == 1) "" else "s") +
+                          ". Renew on WhatsApp to keep posting."
+                  } else ""
+              }
+
+              fun activate(ctx: Context, rawKey: String): String {
+                  var s = rawKey.uppercase(Locale.US).replace(Regex("[^A-Z0-9]"), "")
+                  if (s.startsWith("PXK2")) s = s.substring(4)
+                  if (cleanBase32(s).length != 20) {
+                      return "Invalid key. Copy the full key like PXK2-XXXXX-XXXXX-XXXXX-XXXXX"
+                  }
+                  val verified = verifyKey(ctx, rawKey)
+                      ?: return "This key is not valid for this device. " +
+                          "Check the Device ID you sent and try again."
+                  val used = Config.prefs(ctx).getStringSet("px2_used_serials", emptySet())
+                      ?.toMutableSet() ?: mutableSetOf()
+                  val serialTag = verified.plan.code.toString() + ":" + verified.serial
+                  if (used.contains(serialTag)) {
+                      return "This key has already been used on this device."
+                  }
+                  val now = nowGuarded(ctx)
+                  val base = maxOf(now, licenseExpiry(ctx))
+                  val newExpiry = base + verified.plan.days.toLong() * DAY_MS
+                  used.add(serialTag)
+                  Config.prefs(ctx).edit()
+                      .putLong("px2_member_until", newExpiry)
+                      .putBoolean("px2_lifetime", verified.plan.code == 5 || isLifetime(ctx))
+                      .putStringSet("px2_used_serials", used)
+                      .apply()
+                  val fmt = SimpleDateFormat("dd MMM yyyy", Locale.US)
+                  return if (verified.plan.code == 5) {
+                      "✅ Lifetime membership activated!"
+                  } else {
+                      "✅ " + verified.plan.name + " membership activated until " +
+                          fmt.format(Date(newExpiry))
+                  }
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/postx/Engine.kt << 'EOF'
+          package com.sheraxkhan.postx
+
+          import android.app.AlarmManager
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.ClipData
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import java.io.File
+          import java.util.Locale
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.Rect
+          import java.io.FileOutputStream
+          import kotlin.random.Random
+
+          object Engine {
+              private const val ALARM_REQ = 7001
+              private const val CHANNEL_ID = "postx"
+
+              fun tiktokPackage(ctx: Context): String? {
+                  for (pkg in Config.TIKTOK_PACKAGES) {
+                      try {
+                          ctx.packageManager.getPackageInfo(pkg, 0)
+                          return pkg
+                      } catch (e: PackageManager.NameNotFoundException) {
+                          // try next
+                      }
+                  }
+                  return null
+              }
+
+              // Start one slideshow post now. Returns true if the share to TikTok was launched.
+              fun startPost(ctx: Context, manual: Boolean): Boolean {
+                  if (!License.isActive(ctx)) {
+                      Config.setLastResult(
+                          ctx,
+                          "Trial ended — buy membership to continue posting"
+                      )
+                      notify(ctx, "PostX", "Trial ended — buy membership to continue posting")
+                      return false
+                  }
+                  val stage = Config.stage(ctx)
+                  if (stage != "idle") {
+                      val age = System.currentTimeMillis() - Config.stageStart(ctx)
+                      if (age < 3 * 60 * 1000L) {
+                          Config.setLastResult(ctx, "Posting already in progress...")
+                          return false
+                      }
+                      Config.setStage(ctx, "idle")
+                  }
+                  if (Config.getFolderUri(ctx).isEmpty()) {
+                      Config.setLastResult(ctx, "Select a folder first")
+                      notify(ctx, "PostX", "Select a folder first")
+                      return false
+                  }
+                  if (!manual && Config.pausedToday(ctx)) {
+                      Config.setLastResult(ctx, "Paused for today — will resume tomorrow")
+                      scheduleAt(ctx, Config.startOfDayPlus(ctx, 1))
+                      return false
+                  }
+                  if (!manual && Config.inSleepWindow(ctx, System.currentTimeMillis())) {
+                      val wake = Config.pushOutOfSleep(ctx, System.currentTimeMillis())
+                      Config.setLastResult(ctx, "Sleep time — next post " + Config.fmtTime(wake))
+                      scheduleAt(ctx, wake)
+                      return false
+                  }
+                  val pickedSlideshow = Config.nextSlideshow(ctx)
+                  val need = Config.perPost(ctx)
+                  if (pickedSlideshow.size < need) {
+                      Config.setLastResult(ctx, "Folder finished — add more images")
+                      Config.setNextTime(ctx, 0L)
+                      notify(ctx, "PostX", "Folder finished — add more images")
+                      return false
+                  }
+                  val pkg = tiktokPackage(ctx)
+                  if (pkg == null) {
+                      Config.setLastResult(ctx, "TikTok app not found on this phone")
+                      notify(ctx, "PostX", "TikTok app not found")
+                      return false
+                  }
+                  val picked = pickedSlideshow
+                  // Copy picked images into our cache so TikTok can always read them
+                  // through our own file provider, whatever the folder permission state is.
+                  val dir = File(ctx.cacheDir, "postx")
+                  try {
+                      if (dir.exists()) dir.listFiles()?.forEach { it.delete() }
+                      dir.mkdirs()
+                      val uris = ArrayList<Uri>()
+                      val fix = Config.imageFix(ctx)
+                      picked.forEachIndexed { i, img ->
+                          if (fix) {
+                              val f = File(dir, "img" + i + ".jpg")
+                              if (!writeFixedImage(ctx, img, f)) {
+                                  // Fall back to the original bytes if decoding fails.
+                                  val input = ctx.contentResolver.openInputStream(img.uri)
+                                      ?: throw Exception("Cannot read " + img.name)
+                                  input.use { ins -> f.outputStream().use { out -> ins.copyTo(out) } }
+                              }
+                              uris.add(Uri.parse("content://com.sheraxkhan.postx.files/" + f.name))
+                          } else {
+                              val ext = img.name.substringAfterLast('.', "jpg").lowercase(Locale.US)
+                              val safeExt = if (ext in listOf("jpg", "jpeg", "png", "webp")) ext else "jpg"
+                              val f = File(dir, "img" + i + "." + safeExt)
+                              val input = ctx.contentResolver.openInputStream(img.uri)
+                                  ?: throw Exception("Cannot read " + img.name)
+                              input.use { ins -> f.outputStream().use { out -> ins.copyTo(out) } }
+                              uris.add(Uri.parse("content://com.sheraxkhan.postx.files/" + f.name))
+                          }
+                      }
+                      Config.setPendingKeys(ctx, picked.map { it.key })
+                      Config.setPendingHashes(ctx, picked.map { Config.hashOf(ctx, it) })
+                      val caps = Config.captions(ctx)
+                      Config.setPendingCaption(
+                          ctx,
+                          if (caps.isEmpty()) "" else caps[Config.captionIndex(ctx) % caps.size]
+                      )
+                      Config.setCaptionDone(ctx, false)
+                      Config.setStage(ctx, "sharing")
+                      Config.setLastResult(ctx, "Posting slideshow (" + need + " images)...")
+
+                      val intent = Intent(Intent.ACTION_SEND_MULTIPLE)
+                      intent.type = "image/*"
+                      intent.setPackage(pkg)
+                      intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                      intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      val clip = ClipData.newRawUri("images", uris[0])
+                      for (i in 1 until uris.size) clip.addItem(ClipData.Item(uris[i]))
+                      intent.clipData = clip
+                      ctx.startActivity(intent)
+                      return true
+                  } catch (e: Exception) {
+                      Config.setStage(ctx, "idle")
+                      onPostFailed(ctx, "Post failed: " + (e.message ?: "unknown error"))
+                      return false
+                  }
+              }
+
+              // Decode an image (downsampled, memory safe) and write a 1080x1920
+              // (9:16) JPEG. Near-9:16 images are centre-cropped; images far from
+              // 9:16 get a blurred, darkened background fill instead of a hard crop.
+              fun writeFixedImage(ctx: Context, img: Img, out: File): Boolean {
+                  var src: Bitmap? = null
+                  var canvasBmp: Bitmap? = null
+                  try {
+                      val bounds = BitmapFactory.Options()
+                      bounds.inJustDecodeBounds = true
+                      ctx.contentResolver.openInputStream(img.uri)?.use { ins ->
+                          BitmapFactory.decodeStream(ins, null, bounds)
+                      }
+                      if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+                      var sample = 1
+                      while (bounds.outWidth / (sample * 2) >= 1080 &&
+                          bounds.outHeight / (sample * 2) >= 1080
+                      ) {
+                          sample *= 2
+                      }
+                      val opts = BitmapFactory.Options()
+                      opts.inSampleSize = sample
+                      src = ctx.contentResolver.openInputStream(img.uri)?.use { ins ->
+                          BitmapFactory.decodeStream(ins, null, opts)
+                      } ?: return false
+
+                      val tw = 1080
+                      val th = 1920
+                      canvasBmp = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888)
+                      val canvas = Canvas(canvasBmp)
+                      val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                      val srcAspect = src.width.toFloat() / src.height.toFloat()
+                      val targetAspect = tw.toFloat() / th.toFloat()
+                      val ratio = srcAspect / targetAspect
+                      if (ratio in 0.75f..1.34f) {
+                          // Close to 9:16: centre-crop to fill.
+                          val scale = maxOf(tw.toFloat() / src.width, th.toFloat() / src.height)
+                          val dw = (src.width * scale).toInt()
+                          val dh = (src.height * scale).toInt()
+                          val left = (tw - dw) / 2
+                          val top = (th - dh) / 2
+                          canvas.drawBitmap(
+                              src, null, Rect(left, top, left + dw, top + dh), paint
+                          )
+                      } else {
+                          // Far from 9:16: blurred + darkened background, full image on top.
+                          val tiny = Bitmap.createScaledBitmap(src, 54, 96, true)
+                          canvas.drawBitmap(tiny, null, Rect(0, 0, tw, th), paint)
+                          tiny.recycle()
+                          val dark = Paint()
+                          dark.color = Color.argb(130, 0, 0, 0)
+                          canvas.drawRect(0f, 0f, tw.toFloat(), th.toFloat(), dark)
+                          val scale = minOf(tw.toFloat() / src.width, th.toFloat() / src.height)
+                          val dw = (src.width * scale).toInt()
+                          val dh = (src.height * scale).toInt()
+                          val left = (tw - dw) / 2
+                          val top = (th - dh) / 2
+                          canvas.drawBitmap(
+                              src, null, Rect(left, top, left + dw, top + dh), paint
+                          )
+                      }
+                      FileOutputStream(out).use { fos ->
+                          canvasBmp.compress(Bitmap.CompressFormat.JPEG, 88, fos)
+                      }
+                      return out.length() > 0
+                  } catch (ex: Exception) {
+                      return false
+                  } finally {
+                      try { src?.recycle() } catch (ex: Exception) { }
+                      try { canvasBmp?.recycle() } catch (ex: Exception) { }
+                  }
+              }
+
+              // Called by the accessibility service after the Post button was tapped.
+              fun onPostSuccess(ctx: Context) {
+                  val posted = Config.postedSet(ctx)
+                  posted.addAll(Config.pendingKeys(ctx))
+                  Config.savePosted(ctx, posted)
+                  val hashes = Config.postedHashes(ctx)
+                  hashes.addAll(Config.pendingHashes(ctx).filter { it.isNotEmpty() })
+                  Config.savePostedHashes(ctx, hashes)
+                  Config.addHistory(
+                      ctx, Config.pendingKeys(ctx).size, Config.pendingCaption(ctx), true, ""
+                  )
+                  Config.setPendingKeys(ctx, emptyList())
+                  Config.setPendingHashes(ctx, emptyList())
+                  Config.incToday(ctx)
+                  Config.advanceCaption(ctx)
+                  Config.setRetryCount(ctx, 0)
+                  Config.setStage(ctx, "idle")
+                  Config.setLastResult(
+                      ctx,
+                      "Posted OK. Today: " + Config.todayCount(ctx) + " of " + Config.perDay(ctx)
+                  )
+                  notify(ctx, "PostX", "Slideshow posted (" + Config.todayCount(ctx) + "/" + Config.perDay(ctx) + " today)")
+                  if (Config.enabled(ctx)) {
+                      if (Config.todayCount(ctx) < Config.perDay(ctx)) {
+                          scheduleAt(ctx, System.currentTimeMillis() + effectiveGapMs(ctx))
+                      } else {
+                          scheduleAt(ctx, Config.startOfDayPlus(ctx, 1))
+                      }
+                  } else {
+                      Config.setNextTime(ctx, 0L)
+                  }
+                  checkFolderLow(ctx)
+              }
+
+              // Called on timeout / failure. Images are NOT marked posted.
+              fun onPostFailed(ctx: Context, reason: String) {
+                  val failedCount = Config.pendingKeys(ctx).size
+                  val failedCaption = Config.pendingCaption(ctx)
+                  Config.setStage(ctx, "idle")
+                  Config.setPendingKeys(ctx, emptyList())
+                  Config.setPendingHashes(ctx, emptyList())
+                  val retries = Config.retryCount(ctx)
+                  if (retries < 2) {
+                      Config.setRetryCount(ctx, retries + 1)
+                      val msg = "Failed: " + reason + " (retry " + (retries + 1) + " of 2 in 2 minutes)"
+                      Config.setLastResult(ctx, msg)
+                      notify(ctx, "PostX", msg)
+                      scheduleAt(ctx, System.currentTimeMillis() + 2 * 60 * 1000L)
+                  } else {
+                      Config.setRetryCount(ctx, 0)
+                      if (failedCount > 0) {
+                          Config.addHistory(ctx, failedCount, failedCaption, false, reason)
+                      }
+                      val msg = "Failed after 2 retries: " + reason
+                      Config.setLastResult(ctx, msg)
+                      notify(ctx, "PostX", msg)
+                      if (Config.enabled(ctx)) scheduleAfterGap(ctx)
+                  }
+                  checkFolderLow(ctx)
+              }
+
+              // Warn when remaining images cover less than 2 days at current settings.
+              fun folderLow(ctx: Context, remaining: Int): Boolean {
+                  if (Config.getFolderUri(ctx).isEmpty()) return false
+                  val twoDays = Config.perPost(ctx) * Config.perDay(ctx) * 2
+                  return remaining in 1 until twoDays
+              }
+
+              fun checkFolderLow(ctx: Context) {
+                  try {
+                      if (Config.getFolderUri(ctx).isEmpty()) return
+                      val remaining = Config.remainingImages(ctx).size
+                      if (folderLow(ctx, remaining) && Config.lowAlertDate(ctx) != Config.todayKey()) {
+                          Config.setLowAlertDate(ctx, Config.todayKey())
+                          notify(
+                              ctx, "PostX folder low",
+                              "Only " + remaining + " images left — less than 2 days. Add more images."
+                          )
+                      }
+                  } catch (e: Exception) {
+                      // ignore
+                  }
+              }
+
+              // Selected gap, optionally randomised by up to +/-25% (minimum 5 min).
+              fun effectiveGapMs(ctx: Context): Long {
+                  val base = Config.gapMin(ctx).toDouble()
+                  val mins = if (Config.randomGap(ctx)) {
+                      val factor = 0.75 + Random.nextDouble() * 0.5
+                      (base * factor).coerceAtLeast(5.0)
+                  } else {
+                      base
+                  }
+                  return (mins * 60 * 1000).toLong()
+              }
+
+              fun scheduleAfterGap(ctx: Context) {
+                  if (Config.todayCount(ctx) < Config.perDay(ctx)) {
+                      scheduleAt(ctx, System.currentTimeMillis() + effectiveGapMs(ctx))
+                  } else {
+                      scheduleAt(ctx, Config.startOfDayPlus(ctx, 1))
+                  }
+              }
+
+              // Next slot from the daily plan: start time, then every gap minutes,
+              // up to the daily limit. Past slots today -> tomorrow start time.
+              fun nextSlot(ctx: Context): Long {
+                  val now = System.currentTimeMillis()
+                  if (Config.todayCount(ctx) >= Config.perDay(ctx)) {
+                      return Config.startOfDayPlus(ctx, 1)
+                  }
+                  val start = Config.startOfDayPlus(ctx, 0)
+                  val gapMs = Config.gapMin(ctx) * 60 * 1000L
+                  var k = 0
+                  while (k < Config.perDay(ctx)) {
+                      val slot = start + k * gapMs
+                      if (slot > now + 20 * 1000L && k >= Config.todayCount(ctx)) return slot
+                      k++
+                  }
+                  return Config.startOfDayPlus(ctx, 1)
+              }
+
+              fun scheduleNextSlot(ctx: Context) {
+                  if (!Config.enabled(ctx)) {
+                      cancelAlarm(ctx)
+                      Config.setNextTime(ctx, 0L)
+                      return
+                  }
+                  scheduleAt(ctx, nextSlot(ctx))
+              }
+
+              // Never schedule inside sleep time or on a paused day.
+              fun adjustScheduleTime(ctx: Context, time: Long): Long {
+                  var t = time
+                  if (Config.pausedToday(ctx)) {
+                      val tomorrow = Config.startOfDayPlus(ctx, 1)
+                      if (t < tomorrow) t = tomorrow
+                  }
+                  t = Config.pushOutOfSleep(ctx, t)
+                  // Pushing out of sleep could land back on a paused day only if
+                  // sleep end is today; pause check above already moved to tomorrow,
+                  // and tomorrow is not paused, so one pass is enough.
+                  return t
+              }
+
+              fun scheduleAt(ctx: Context, rawTime: Long) {
+                  val time = adjustScheduleTime(ctx, rawTime)
+                  Config.setNextTime(ctx, time)
+                  val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  val pi = alarmPendingIntent(ctx)
+                  try {
+                      val canExact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+                      if (canExact) {
+                          am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+                      } else {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+                      }
+                  } catch (e: Exception) {
+                      try {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+                      } catch (e2: Exception) {
+                          Config.setLastResult(ctx, "Alarm error: " + (e2.message ?: "unknown"))
+                      }
+                  }
+              }
+
+              fun cancelAlarm(ctx: Context) {
+                  try {
+                      val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                      am.cancel(alarmPendingIntent(ctx))
+                  } catch (e: Exception) {
+                      // ignore
+                  }
+                  Config.setNextTime(ctx, 0L)
+              }
+
+              fun stopAll(ctx: Context) {
+                  Config.setEnabled(ctx, false)
+                  Config.setStage(ctx, "idle")
+                  Config.setPendingKeys(ctx, emptyList())
+                  Config.setPendingHashes(ctx, emptyList())
+                  Config.setRetryCount(ctx, 0)
+                  Config.setPausedToday(ctx, false)
+                  cancelAlarm(ctx)
+                  Config.setLastResult(ctx, "Stopped")
+              }
+
+              private fun alarmPendingIntent(ctx: Context): PendingIntent {
+                  val intent = Intent(ctx, AlarmReceiver::class.java)
+                  intent.action = "com.sheraxkhan.postx.ALARM"
+                  return PendingIntent.getBroadcast(
+                      ctx, ALARM_REQ, intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+              }
+
+              fun ensureChannel(ctx: Context) {
+                  val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+                      val ch = NotificationChannel(
+                          CHANNEL_ID, "PostX posting", NotificationManager.IMPORTANCE_HIGH
+                      )
+                      ch.description = "Slideshow posting alerts"
+                      nm.createNotificationChannel(ch)
+                  }
+              }
+
+              fun notify(ctx: Context, title: String, text: String) {
+                  try {
+                      ensureChannel(ctx)
+                      val open = PendingIntent.getActivity(
+                          ctx, 7002, Intent(ctx, MainActivity::class.java),
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      val n = android.app.Notification.Builder(ctx, CHANNEL_ID)
+                          .setSmallIcon(android.R.drawable.ic_menu_upload)
+                          .setContentTitle(title)
+                          .setContentText(text)
+                          .setContentIntent(open)
+                          .setAutoCancel(true)
+                          .build()
+                      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      nm.notify(7003, n)
+                  } catch (e: Exception) {
+                      // ignore
+                  }
+              }
+
+              // High-priority notification with full-screen intent, used by the alarm
+              // as a fallback when Android blocks the background activity launch.
+              fun notifyFullScreen(ctx: Context) {
+                  try {
+                      ensureChannel(ctx)
+                      val fs = PendingIntent.getActivity(
+                          ctx, 7004, Intent(ctx, PostActivity::class.java),
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      val n = android.app.Notification.Builder(ctx, CHANNEL_ID)
+                          .setSmallIcon(android.R.drawable.ic_menu_upload)
+                          .setContentTitle("PostX")
+                          .setContentText("Posting next slideshow...")
+                          .setContentIntent(fs)
+                          .setFullScreenIntent(fs, true)
+                          .setCategory(android.app.Notification.CATEGORY_ALARM)
+                          .setAutoCancel(true)
+                          .build()
+                      val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      nm.notify(7005, n)
+                  } catch (e: Exception) {
+                      // ignore
+                  }
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/postx/MainActivity.kt << 'EOF'
+          package com.sheraxkhan.postx
+
+          import android.Manifest
+          import android.app.Activity
+          import android.app.AlertDialog
+          import android.app.TimePickerDialog
+          import android.content.ClipData
+          import android.content.ClipboardManager
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.provider.DocumentsContract
+          import android.provider.Settings
+          import android.view.Gravity
+          import android.view.View
+          import android.widget.ArrayAdapter
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.Spinner
+          import android.widget.Switch
+          import android.widget.TextView
+          import android.widget.Toast
+          import android.widget.HorizontalScrollView
+          import android.widget.ImageView
+          import android.graphics.BitmapFactory
+          import java.net.URLEncoder
+          import java.util.Locale
+
+          class MainActivity : Activity() {
+
+              private lateinit var statusView: TextView
+              private lateinit var folderView: TextView
+              private lateinit var accessView: TextView
+              private lateinit var timeBtn: Button
+              private lateinit var enableSwitch: Switch
+              private lateinit var captionEdit: EditText
+              private lateinit var previewStrip: LinearLayout
+              private lateinit var previewLabel: TextView
+              private lateinit var pauseBtn: Button
+              private lateinit var sleepStartBtn: Button
+              private lateinit var sleepEndBtn: Button
+              private lateinit var memberStatusView: TextView
+              private lateinit var deviceIdView: TextView
+              private lateinit var keyEdit: EditText
+              private val planBtns = ArrayList<Button>()
+              private var selectedPlan = 2
+              private val handler = Handler(Looper.getMainLooper())
+              private var refreshing = false
+
+              private val refreshLoop = object : Runnable {
+                  override fun run() {
+                      refreshStatus()
+                      handler.postDelayed(this, 2000)
+                  }
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  Engine.ensureChannel(this)
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                      PackageManager.PERMISSION_GRANTED
+                  ) {
+                      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
+                  }
+                  License.trialEnd(this)
+                  buildUi()
+                  checkExpiryReminder()
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  refreshAll()
+                  handler.removeCallbacks(refreshLoop)
+                  handler.post(refreshLoop)
+              }
+
+              override fun onPause() {
+                  super.onPause()
+                  saveCaption()
+                  handler.removeCallbacks(refreshLoop)
+              }
+
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+              private fun card(): LinearLayout {
+                  val l = LinearLayout(this)
+                  l.orientation = LinearLayout.VERTICAL
+                  val bg = GradientDrawable()
+                  bg.cornerRadius = dp(16).toFloat()
+                  bg.setColor(Color.parseColor("#22103A"))
+                  bg.setStroke(dp(1), Color.parseColor("#7B2FF7"))
+                  l.background = bg
+                  l.setPadding(dp(16), dp(14), dp(16), dp(14))
+                  val lp = LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT,
+                      LinearLayout.LayoutParams.WRAP_CONTENT
+                  )
+                  lp.bottomMargin = dp(14)
+                  l.layoutParams = lp
+                  return l
+              }
+
+              private fun label(text: String, size: Float = 15f, color: String = "#EDE7FF"): TextView {
+                  val t = TextView(this)
+                  t.text = text
+                  t.textSize = size
+                  t.setTextColor(Color.parseColor(color))
+                  t.setPadding(0, dp(4), 0, dp(4))
+                  return t
+              }
+
+              private fun neonBg(primary: Boolean): GradientDrawable {
+                  val bg = GradientDrawable(
+                      GradientDrawable.Orientation.LEFT_RIGHT,
+                      if (primary) intArrayOf(Color.parseColor("#7B2FF7"), Color.parseColor("#F107A3"))
+                      else intArrayOf(Color.parseColor("#3A1C63"), Color.parseColor("#3A1C63"))
+                  )
+                  bg.cornerRadius = dp(28).toFloat()
+                  if (!primary) bg.setStroke(dp(1), Color.parseColor("#F107A3"))
+                  return bg
+              }
+
+              private fun neonButton(text: String, primary: Boolean = true): Button {
+                  val b = Button(this)
+                  b.text = text
+                  b.textSize = 16f
+                  b.setTextColor(Color.WHITE)
+                  b.isAllCaps = false
+                  b.background = neonBg(primary)
+                  val lp = LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+                  )
+                  lp.topMargin = dp(6)
+                  lp.bottomMargin = dp(6)
+                  b.layoutParams = lp
+                  return b
+              }
+
+              private fun spinner(items: List<String>, selected: Int, onPick: (Int) -> Unit): Spinner {
+                  val s = Spinner(this)
+                  val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items)
+                  s.adapter = adapter
+                  s.setSelection(selected)
+                  s.setBackgroundColor(Color.parseColor("#2E1650"))
+                  s.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                      override fun onItemSelected(
+                          parent: android.widget.AdapterView<*>?, view: View?, pos: Int, id: Long
+                      ) {
+                          if (!refreshing) onPick(pos)
+                      }
+                      override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                  }
+                  return s
+              }
+
+              private fun buildUi() {
+                  val scroll = ScrollView(this)
+                  scroll.setBackgroundColor(Color.parseColor("#14061F"))
+                  val root = LinearLayout(this)
+                  root.orientation = LinearLayout.VERTICAL
+                  root.setPadding(dp(18), dp(22), dp(18), dp(26))
+                  scroll.addView(root)
+
+                  val title = TextView(this)
+                  title.text = "PostX"
+                  title.textSize = 38f
+                  title.typeface = Typeface.DEFAULT_BOLD
+                  title.setTextColor(Color.parseColor("#F107A3"))
+                  title.gravity = Gravity.CENTER
+                  root.addView(title)
+
+                  val sub = label("Auto Slideshow Poster for TikTok", 15f, "#B9A8E8")
+                  sub.gravity = Gravity.CENTER
+                  root.addView(sub)
+                  val dev = label("Developed by Sheraz Lashari  •  v1.2", 12f, "#8E7CC3")
+                  dev.gravity = Gravity.CENTER
+                  root.addView(dev)
+
+
+                  // Membership card
+                  val memberCard = card()
+                  memberCard.addView(label("👑 Premium Membership", 17f))
+                  memberStatusView = label(License.statusText(this), 15f, "#F107A3")
+                  memberCard.addView(memberStatusView)
+                  memberCard.addView(
+                      label(
+                          "7-day FREE trial. After that, choose a plan:",
+                          13f, "#B9A8E8"
+                      )
+                  )
+                  planBtns.clear()
+                  for (plan in License.PLANS) {
+                      if (plan.code == 5) continue
+                      val priceText = "Rs " + String.format(Locale.US, "%,d", plan.price)
+                      val btn = neonButton(plan.name + "  —  " + priceText, plan.code == selectedPlan)
+                      btn.setOnClickListener {
+                          selectedPlan = plan.code
+                          updatePlanButtons()
+                      }
+                      planBtns.add(btn)
+                      memberCard.addView(btn)
+                  }
+                  deviceIdView = label("Device ID: " + License.deviceId(this), 15f)
+                  memberCard.addView(deviceIdView)
+                  val copyIdBtn = neonButton("Copy Device ID", false)
+                  copyIdBtn.setOnClickListener {
+                      val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                      cm.setPrimaryClip(ClipData.newPlainText("PostX Device ID", License.deviceId(this)))
+                      toast("Device ID copied: " + License.deviceId(this))
+                  }
+                  memberCard.addView(copyIdBtn)
+                  val buyBtn = neonButton("Buy on WhatsApp")
+                  buyBtn.setOnClickListener { buyOnWhatsApp() }
+                  memberCard.addView(buyBtn)
+                  memberCard.addView(label("Already have a license key?", 14f, "#B9A8E8"))
+                  keyEdit = EditText(this)
+                  keyEdit.hint = "PXK2-XXXXX-XXXXX-XXXXX-XXXXX"
+                  keyEdit.setTextColor(Color.WHITE)
+                  keyEdit.setHintTextColor(Color.parseColor("#8E7CC3"))
+                  keyEdit.setBackgroundColor(Color.parseColor("#2E1650"))
+                  keyEdit.setPadding(dp(12), dp(12), dp(12), dp(12))
+                  memberCard.addView(keyEdit)
+                  val activateBtn = neonButton("Activate Key")
+                  activateBtn.setOnClickListener {
+                      val msg = License.activate(this, keyEdit.text.toString())
+                      toast(msg)
+                      if (msg.startsWith("✅")) keyEdit.setText("")
+                      refreshStatus()
+                  }
+                  memberCard.addView(activateBtn)
+                  memberCard.addView(label("WhatsApp Support: 03458017143", 15f))
+                  val supportBtn = neonButton("WhatsApp Support: 03458017143", false)
+                  supportBtn.setOnClickListener { whatsappSupport() }
+                  memberCard.addView(supportBtn)
+                  val memberDev = label("Developed by Sheraz Lashari", 12f, "#8E7CC3")
+                  memberDev.gravity = Gravity.CENTER
+                  memberCard.addView(memberDev)
+                  root.addView(memberCard)
+
+                  // Folder card
+                  val folderCard = card()
+                  folderCard.addView(label("1. Images Folder", 17f))
+                  folderView = label("No folder selected", 14f, "#B9A8E8")
+                  folderCard.addView(folderView)
+                  val folderBtn = neonButton("Select Folder")
+                  folderBtn.setOnClickListener { pickFolder() }
+                  folderCard.addView(folderBtn)
+                  root.addView(folderCard)
+
+                  // Settings card
+                  val setCard = card()
+                  setCard.addView(label("2. Slideshow Settings", 17f))
+
+                  setCard.addView(label("Images per slideshow (5-10)"))
+                  val perPostItems = (5..10).map { it.toString() + " images" }
+                  setCard.addView(spinner(perPostItems, Config.perPost(this) - 5) { pos ->
+                      Config.setPerPost(this, pos + 5)
+                      refreshStatus()
+                      refreshPreview()
+                  })
+
+                  setCard.addView(label("Slideshows per day (1-30)"))
+                  val perDayItems = (1..30).map { it.toString() + " per day" }
+                  setCard.addView(spinner(perDayItems, Config.perDay(this) - 1) { pos ->
+                      Config.setPerDay(this, pos + 1)
+                      if (Config.enabled(this)) Engine.scheduleNextSlot(this)
+                      refreshStatus()
+                  })
+
+                  setCard.addView(label("Gap between posts"))
+                  val gapItems = Config.GAP_OPTIONS.map { it.toString() + " minutes" }
+                  val gapIndex = Config.GAP_OPTIONS.indexOf(Config.gapMin(this)).coerceAtLeast(0)
+                  setCard.addView(spinner(gapItems, gapIndex) { pos ->
+                      Config.setGapMin(this, Config.GAP_OPTIONS[pos])
+                      if (Config.enabled(this)) Engine.scheduleNextSlot(this)
+                      refreshStatus()
+                  })
+
+                  val randomSwitch = Switch(this)
+                  randomSwitch.text = "Random gap (gap changes a little every post)"
+                  randomSwitch.textSize = 15f
+                  randomSwitch.setTextColor(Color.parseColor("#EDE7FF"))
+                  randomSwitch.isChecked = Config.randomGap(this)
+                  randomSwitch.setOnCheckedChangeListener { _, on ->
+                      if (!refreshing) Config.setRandomGap(this, on)
+                  }
+                  setCard.addView(randomSwitch)
+
+                  val sleepSwitch = Switch(this)
+                  sleepSwitch.text = "Sleep time (no posts at night)"
+                  sleepSwitch.textSize = 15f
+                  sleepSwitch.setTextColor(Color.parseColor("#EDE7FF"))
+                  sleepSwitch.isChecked = Config.sleepEnabled(this)
+                  sleepSwitch.setOnCheckedChangeListener { _, on ->
+                      if (!refreshing) {
+                          Config.setSleepEnabled(this, on)
+                          if (Config.enabled(this)) Engine.scheduleNextSlot(this)
+                          refreshStatus()
+                      }
+                  }
+                  setCard.addView(sleepSwitch)
+                  sleepStartBtn = neonButton(sleepStartText(), false)
+                  sleepStartBtn.setOnClickListener {
+                      TimePickerDialog(this, { _, h, min ->
+                          Config.setSleepStart(this, h, min)
+                          sleepStartBtn.text = sleepStartText()
+                          if (Config.enabled(this)) Engine.scheduleNextSlot(this)
+                          refreshStatus()
+                      }, Config.sleepStartHour(this), Config.sleepStartMinute(this), false).show()
+                  }
+                  setCard.addView(sleepStartBtn)
+                  sleepEndBtn = neonButton(sleepEndText(), false)
+                  sleepEndBtn.setOnClickListener {
+                      TimePickerDialog(this, { _, h, min ->
+                          Config.setSleepEnd(this, h, min)
+                          sleepEndBtn.text = sleepEndText()
+                          if (Config.enabled(this)) Engine.scheduleNextSlot(this)
+                          refreshStatus()
+                      }, Config.sleepEndHour(this), Config.sleepEndMinute(this), false).show()
+                  }
+                  setCard.addView(sleepEndBtn)
+
+                  val fixSwitch = Switch(this)
+                  fixSwitch.text = "Image size auto-fix (TikTok 9:16 size)"
+                  fixSwitch.textSize = 15f
+                  fixSwitch.setTextColor(Color.parseColor("#EDE7FF"))
+                  fixSwitch.isChecked = Config.imageFix(this)
+                  fixSwitch.setOnCheckedChangeListener { _, on ->
+                      if (!refreshing) Config.setImageFix(this, on)
+                  }
+                  setCard.addView(fixSwitch)
+                  setCard.addView(
+                      label(
+                          "Duplicate check is always ON: the same image will not post twice, " +
+                              "even with a different name.",
+                          13f, "#B9A8E8"
+                      )
+                  )
+
+                  setCard.addView(label("Daily start time"))
+                  timeBtn = neonButton(startTimeText(), false)
+                  timeBtn.setOnClickListener {
+                      TimePickerDialog(this, { _, h, m ->
+                          Config.setStartTime(this, h, m)
+                          timeBtn.text = startTimeText()
+                          if (Config.enabled(this)) Engine.scheduleNextSlot(this)
+                          refreshStatus()
+                      }, Config.startHour(this), Config.startMinute(this), false).show()
+                  }
+                  setCard.addView(timeBtn)
+
+                  setCard.addView(label("Caption (one caption, or many separated by a line with only ---)"))
+                  captionEdit = EditText(this)
+                  captionEdit.hint = "Caption 1 + hashtags\n---\nCaption 2 + hashtags"
+                  captionEdit.setText(Config.caption(this))
+                  captionEdit.setTextColor(Color.WHITE)
+                  captionEdit.setHintTextColor(Color.parseColor("#8E7CC3"))
+                  captionEdit.setBackgroundColor(Color.parseColor("#2E1650"))
+                  captionEdit.setPadding(dp(12), dp(10), dp(12), dp(10))
+                  setCard.addView(captionEdit)
+                  root.addView(setCard)
+
+                  // Next slideshow preview card
+                  val previewCard = card()
+                  previewCard.addView(label("Next Slideshow Preview", 17f))
+                  previewLabel = label("Select a folder to see the next slideshow", 13f, "#B9A8E8")
+                  previewCard.addView(previewLabel)
+                  val stripScroll = HorizontalScrollView(this)
+                  previewStrip = LinearLayout(this)
+                  previewStrip.orientation = LinearLayout.HORIZONTAL
+                  stripScroll.addView(previewStrip)
+                  previewCard.addView(stripScroll)
+                  val skipBtn = neonButton("Skip Next Slideshow", false)
+                  skipBtn.setOnClickListener { skipNext() }
+                  previewCard.addView(skipBtn)
+                  root.addView(previewCard)
+
+                  // Control card
+                  val ctlCard = card()
+                  ctlCard.addView(label("3. Start Posting", 17f))
+                  enableSwitch = Switch(this)
+                  enableSwitch.text = "Daily posting ON / OFF"
+                  enableSwitch.textSize = 16f
+                  enableSwitch.setTextColor(Color.parseColor("#EDE7FF"))
+                  enableSwitch.isChecked = Config.enabled(this)
+                  enableSwitch.setOnCheckedChangeListener { _, on ->
+                      if (refreshing) return@setOnCheckedChangeListener
+                      saveCaption()
+                      if (on && !License.isActive(this)) {
+                          refreshing = true
+                          enableSwitch.isChecked = false
+                          refreshing = false
+                          toast("Trial ended — buy membership to continue posting")
+                          refreshStatus()
+                          return@setOnCheckedChangeListener
+                      }
+                      Config.setEnabled(this, on)
+                      if (on) {
+                          Engine.scheduleNextSlot(this)
+                          toast("Daily posting ON. Next: " + Config.fmtTime(Config.nextTime(this)))
+                      } else {
+                          Engine.cancelAlarm(this)
+                          toast("Daily posting OFF")
+                      }
+                      refreshStatus()
+                  }
+                  ctlCard.addView(enableSwitch)
+
+                  val postNowBtn = neonButton("Post Now (Test)")
+                  postNowBtn.setOnClickListener {
+                      saveCaption()
+                      if (!accessibilityOn()) {
+                          toast("First turn ON PostX in Accessibility settings")
+                      }
+                      Engine.startPost(this, true)
+                      refreshStatus()
+                  }
+                  ctlCard.addView(postNowBtn)
+
+                  val stopBtn = neonButton("Stop", false)
+                  stopBtn.setOnClickListener {
+                      Engine.stopAll(this)
+                      refreshing = true
+                      enableSwitch.isChecked = false
+                      refreshing = false
+                      toast("Stopped")
+                      refreshStatus()
+                  }
+                  ctlCard.addView(stopBtn)
+
+                  pauseBtn = neonButton(pauseBtnText(), false)
+                  pauseBtn.setOnClickListener {
+                      if (Config.pausedToday(this)) {
+                          Config.setPausedToday(this, false)
+                          Config.setLastResult(this, "Resumed for today")
+                          if (Config.enabled(this)) Engine.scheduleNextSlot(this)
+                          toast("Posting resumed for today")
+                      } else {
+                          Config.setPausedToday(this, true)
+                          Config.setLastResult(this, "Paused for today — will resume tomorrow")
+                          if (Config.enabled(this)) {
+                              Engine.scheduleAt(this, Config.startOfDayPlus(this, 1))
+                          }
+                          toast("Paused for today. Post Now still works.")
+                      }
+                      pauseBtn.text = pauseBtnText()
+                      refreshStatus()
+                  }
+                  ctlCard.addView(pauseBtn)
+                  root.addView(ctlCard)
+
+                  // Accessibility card
+                  val accCard = card()
+                  accCard.addView(label("4. Accessibility Service", 17f))
+                  accessView = label("Status: OFF", 14f, "#B9A8E8")
+                  accCard.addView(accessView)
+                  accCard.addView(
+                      label(
+                          "PostX uses the TikTok app already signed in on this phone. " +
+                              "Turn ON PostX in Accessibility settings so it can tap Next and Post for you.",
+                          13f, "#B9A8E8"
+                      )
+                  )
+                  val accBtn = neonButton("Open Accessibility Settings", false)
+                  accBtn.setOnClickListener {
+                      try {
+                          startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                      } catch (e: Exception) {
+                          toast("Open Settings > Accessibility > PostX")
+                      }
+                  }
+                  accCard.addView(accBtn)
+                  root.addView(accCard)
+
+                  // Status card
+                  val statusCard = card()
+                  statusCard.addView(label("Status", 17f))
+                  statusView = label("Ready", 14f, "#EDE7FF")
+                  statusCard.addView(statusView)
+                  val historyBtn = neonButton("Post History", false)
+                  historyBtn.setOnClickListener { showHistory() }
+                  statusCard.addView(historyBtn)
+                  val resetBtn = neonButton("Reset Posted History", false)
+                  resetBtn.setOnClickListener {
+                      AlertDialog.Builder(this)
+                          .setTitle("Reset Posted History?")
+                          .setMessage("All images will be treated as unposted again (duplicate check also resets).")
+                          .setPositiveButton("Reset") { _, _ ->
+                              Config.clearPosted(this)
+                              Config.setLastResult(this, "Posted history reset")
+                              refreshAll()
+                          }
+                          .setNegativeButton("Cancel", null)
+                          .show()
+                  }
+                  statusCard.addView(resetBtn)
+                  root.addView(statusCard)
+
+                  val footer = label(
+                      "Developed by Sheraz Lashari  •  WhatsApp Support: 03458017143",
+                      12f, "#8E7CC3"
+                  )
+                  footer.gravity = Gravity.CENTER
+                  root.addView(footer)
+
+                  setContentView(scroll)
+              }
+
+
+              private fun updatePlanButtons() {
+                  val plans = License.PLANS.filter { it.code != 5 }
+                  for (i in planBtns.indices) {
+                      if (i < plans.size) {
+                          planBtns[i].background = neonBg(plans[i].code == selectedPlan)
+                      }
+                  }
+              }
+
+              private fun buyOnWhatsApp() {
+                  val plan = License.planByCode(selectedPlan) ?: License.PLANS[1]
+                  val priceText = "Rs " + String.format(Locale.US, "%,d", plan.price)
+                  val msg = "Assalam-o-Alaikum! I want to buy PostX membership.\n" +
+                      "Plan: " + plan.name + " (" + priceText + ")\n" +
+                      "Device ID: " + License.deviceId(this)
+                  try {
+                      val url = "https://wa.me/" + License.WHATSAPP + "?text=" +
+                          URLEncoder.encode(msg, "UTF-8")
+                      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                  } catch (e: Exception) {
+                      toast("WhatsApp not found. Message us on 03458017143")
+                  }
+              }
+
+              private fun whatsappSupport() {
+                  val msg = "Assalam-o-Alaikum! I need help with PostX.\n" +
+                      "App version: v1.2\n" +
+                      "Device ID: " + License.deviceId(this)
+                  try {
+                      val url = "https://wa.me/923458017143?text=" +
+                          URLEncoder.encode(msg, "UTF-8")
+                      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                  } catch (e: Exception) {
+                      toast("WhatsApp not found. Message us on 03458017143")
+                  }
+              }
+
+              private fun checkExpiryReminder() {
+                  val warn = License.expiryWarning(this)
+                  if (warn.isEmpty()) return
+                  val today = Config.todayKey()
+                  if (Config.prefs(this).getString("px2_warn_date", "") == today) return
+                  Config.prefs(this).edit().putString("px2_warn_date", today).apply()
+                  Engine.notify(this, "PostX", warn)
+              }
+
+              private fun fmt12(h0: Int, min: Int): String {
+                  var h = h0
+                  val ampm = if (h < 12) "AM" else "PM"
+                  if (h == 0) h = 12 else if (h > 12) h -= 12
+                  return String.format(Locale.US, "%d:%02d %s", h, min, ampm)
+              }
+              private fun sleepStartText(): String =
+                  "Sleep start: " + fmt12(Config.sleepStartHour(this), Config.sleepStartMinute(this))
+              private fun sleepEndText(): String =
+                  "Sleep end: " + fmt12(Config.sleepEndHour(this), Config.sleepEndMinute(this))
+              private fun pauseBtnText(): String =
+                  if (Config.pausedToday(this)) "Resume Today (Paused)" else "Pause for Today"
+
+              private fun showHistory() {
+                  val records = Config.historyRaw(this)
+                  val text = if (records.isEmpty()) {
+                      "No posts yet."
+                  } else {
+                      val sb = StringBuilder()
+                      for (rec in records) {
+                          val p = rec.split("|")
+                          if (p.size < 5) continue
+                          val time = p[0].toLongOrNull() ?: 0L
+                          sb.append(if (p[2] == "1") "✅ " else "❌ ")
+                          sb.append(Config.fmtTime(time))
+                          sb.append("  •  ").append(p[1]).append(" images")
+                          if (p[3].isNotEmpty()) sb.append("\n").append(p[3])
+                          if (p[2] != "1" && p[4].isNotEmpty()) {
+                              sb.append("\nError: ").append(p[4])
+                          }
+                          sb.append("\n\n")
+                      }
+                      sb.toString().trim()
+                  }
+                  val tv = TextView(this)
+                  tv.text = text
+                  tv.textSize = 14f
+                  tv.setPadding(dp(18), dp(14), dp(18), dp(14))
+                  val sv = ScrollView(this)
+                  sv.addView(tv)
+                  AlertDialog.Builder(this)
+                      .setTitle("Post History (last 50)")
+                      .setView(sv)
+                      .setPositiveButton("Close", null)
+                      .show()
+              }
+
+              private fun startTimeText(): String {
+                  var h = Config.startHour(this)
+                  val m = Config.startMinute(this)
+                  val ampm = if (h < 12) "AM" else "PM"
+                  if (h == 0) h = 12 else if (h > 12) h -= 12
+                  return String.format(Locale.US, "Start time: %d:%02d %s", h, m, ampm)
+              }
+
+              private fun saveCaption() {
+                  if (::captionEdit.isInitialized) Config.setCaption(this, captionEdit.text.toString())
+              }
+
+              private fun pickFolder() {
+                  val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                  intent.addFlags(
+                      Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                          Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                  )
+                  try {
+                      @Suppress("DEPRECATION")
+                      startActivityForResult(intent, 42)
+                  } catch (e: Exception) {
+                      toast("Folder picker not available")
+                  }
+              }
+
+              @Deprecated("Deprecated in Java")
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == 42 && resultCode == RESULT_OK) {
+                      val uri: Uri = data?.data ?: return
+                      try {
+                          contentResolver.takePersistableUriPermission(
+                              uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                          )
+                      } catch (e: Exception) {
+                          // permission may already be held
+                      }
+                      var name = "Selected folder"
+                      try {
+                          val docId = DocumentsContract.getTreeDocumentId(uri)
+                          val docUri = DocumentsContract.buildDocumentUriUsingTree(uri, docId)
+                          contentResolver.query(
+                              docUri,
+                              arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                              null, null, null
+                          )?.use { cur ->
+                              if (cur.moveToFirst()) name = cur.getString(0) ?: name
+                          }
+                      } catch (e: Exception) {
+                          // keep default name
+                      }
+                      Config.setFolder(this, uri.toString(), name)
+                      Config.setLastResult(this, "Folder selected: " + name)
+                      refreshAll()
+                  }
+              }
+
+              private fun accessibilityOn(): Boolean {
+                  return try {
+                      val enabled = Settings.Secure.getString(
+                          contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                      ) ?: ""
+                      enabled.contains(packageName)
+                  } catch (e: Exception) {
+                      false
+                  }
+              }
+
+              private fun refreshAll() {
+                  refreshing = true
+                  if (::enableSwitch.isInitialized) enableSwitch.isChecked = Config.enabled(this)
+                  if (::timeBtn.isInitialized) timeBtn.text = startTimeText()
+                  if (::pauseBtn.isInitialized) pauseBtn.text = pauseBtnText()
+                  if (::sleepStartBtn.isInitialized) sleepStartBtn.text = sleepStartText()
+                  if (::sleepEndBtn.isInitialized) sleepEndBtn.text = sleepEndText()
+                  refreshing = false
+                  refreshStatus()
+                  refreshPreview()
+                  Engine.checkFolderLow(this)
+              }
+
+              private fun skipNext() {
+                  if (Config.getFolderUri(this).isEmpty()) {
+                      toast("Select a folder first")
+                      return
+                  }
+                  val skipped = Config.nextSlideshow(this)
+                  if (skipped.isEmpty()) {
+                      toast("Folder finished — add more images")
+                      return
+                  }
+                  val posted = Config.postedSet(this)
+                  posted.addAll(skipped.map { it.key })
+                  Config.savePosted(this, posted)
+                  val hashes = Config.postedHashes(this)
+                  hashes.addAll(skipped.map { Config.hashOf(this, it) }.filter { it.isNotEmpty() })
+                  Config.savePostedHashes(this, hashes)
+                  Config.setLastResult(this, "Skipped " + skipped.size + " images")
+                  toast("Skipped next slideshow")
+                  refreshAll()
+              }
+
+              private fun refreshPreview() {
+                  if (!::previewStrip.isInitialized) return
+                  previewStrip.removeAllViews()
+                  if (Config.getFolderUri(this).isEmpty()) {
+                      previewLabel.text = "Select a folder to see the next slideshow"
+                      return
+                  }
+                  val next = Config.nextSlideshow(this)
+                  if (next.size < Config.perPost(this)) {
+                      previewLabel.text = "Folder finished — add more images (" +
+                          next.size + " new left, need " + Config.perPost(this) + ")"
+                      return
+                  }
+                  previewLabel.text = "These " + next.size + " images will post next:"
+                  for (img in next) {
+                      val iv = ImageView(this)
+                      val lp = LinearLayout.LayoutParams(dp(64), dp(64))
+                      lp.rightMargin = dp(8)
+                      lp.topMargin = dp(6)
+                      lp.bottomMargin = dp(6)
+                      iv.layoutParams = lp
+                      iv.scaleType = ImageView.ScaleType.CENTER_CROP
+                      iv.setBackgroundColor(Color.parseColor("#2E1650"))
+                      try {
+                          val opts = BitmapFactory.Options()
+                          opts.inSampleSize = 8
+                          contentResolver.openInputStream(img.uri)?.use { ins ->
+                              val bmp = BitmapFactory.decodeStream(ins, null, opts)
+                              if (bmp != null) iv.setImageBitmap(bmp)
+                          }
+                      } catch (e: Exception) {
+                          // leave placeholder colour
+                      }
+                      previewStrip.addView(iv)
+                  }
+              }
+
+              private fun refreshStatus() {
+                  if (!::statusView.isInitialized) return
+                  val total: Int
+                  val remaining: Int
+                  if (Config.getFolderUri(this).isEmpty()) {
+                      total = 0
+                      remaining = 0
+                      folderView.text = "No folder selected"
+                  } else {
+                      val all = Config.listImages(this)
+                      val posted = Config.postedSet(this)
+                      total = all.size
+                      remaining = all.count { !posted.contains(it.key) }
+                      folderView.text = "Folder: " + Config.folderName(this) +
+                          "\nTotal images: " + total + "   Remaining: " + remaining
+                  }
+                  accessView.text = "Status: " + if (accessibilityOn()) "ON" else "OFF"
+                  if (::memberStatusView.isInitialized) {
+                      val warn = License.expiryWarning(this)
+                      memberStatusView.text = License.statusText(this) +
+                          (if (warn.isNotEmpty()) "\n" + warn else "")
+                  }
+                  val next = if (Config.enabled(this)) Config.fmtTime(Config.nextTime(this)) else "-"
+                  statusView.text =
+                      License.statusText(this) +
+                          "\nToday posted: " + Config.todayCount(this) + " of " + Config.perDay(this) +
+                          "\nNext post: " + next +
+                          "\nRemaining images: " + remaining + " of " + total +
+                          "\nDaily posting: " + (if (Config.enabled(this)) "ON" else "OFF") +
+                          (if (Config.pausedToday(this)) "  •  PAUSED for today" else "") +
+                          "\nSleep time: " + (if (Config.sleepEnabled(this))
+                              fmt12(Config.sleepStartHour(this), Config.sleepStartMinute(this)) +
+                                  " – " + fmt12(Config.sleepEndHour(this), Config.sleepEndMinute(this))
+                          else "OFF") +
+                          "\nImage size auto-fix: " + (if (Config.imageFix(this)) "ON" else "OFF") +
+                          "\nLast result: " + Config.lastResult(this) +
+                          (if (Engine.folderLow(this, remaining))
+                              "\n⚠ Folder low: less than 2 days of images left. Add more images."
+                          else "")
+              }
+
+              private fun toast(msg: String) {
+                  Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/postx/PostService.kt << 'EOF'
+          package com.sheraxkhan.postx
+
+          import android.accessibilityservice.AccessibilityService
+          import android.accessibilityservice.GestureDescription
+          import android.graphics.Path
+          import android.graphics.Rect
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
+
+          // Drives the already-open TikTok app through the share -> Next ->
+          // caption -> Post screens. No account details are ever asked for:
+          // TikTok on the phone is already signed in by the user.
+          class PostService : AccessibilityService() {
+
+              private val handler = Handler(Looper.getMainLooper())
+              private var loopRunning = false
+              private var lastTapAt = 0L
+              private var fallbackTaps = 0
+              private var postTappedAt = 0L
+              private var seenStage = ""
+
+              private val loop = object : Runnable {
+                  override fun run() {
+                      try {
+                          tick()
+                      } catch (e: Exception) {
+                          // keep the loop alive
+                      }
+                      if (loopRunning) handler.postDelayed(this, 900)
+                  }
+              }
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  if (!loopRunning) {
+                      loopRunning = true
+                      handler.post(loop)
+                  }
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+                  // The timed loop does the work; events just keep us awake.
+              }
+
+              override fun onInterrupt() {}
+
+              override fun onDestroy() {
+                  loopRunning = false
+                  handler.removeCallbacks(loop)
+                  super.onDestroy()
+              }
+
+              private fun tick() {
+                  val stage = Config.stage(this)
+                  if (stage == "idle") {
+                      seenStage = ""
+                      return
+                  }
+                  if (stage != seenStage) {
+                      seenStage = stage
+                      fallbackTaps = 0
+                      postTappedAt = 0L
+                  }
+                  val now = System.currentTimeMillis()
+                  val started = Config.stageStart(this)
+
+                  // After Post was tapped, wait a few seconds, then count it done.
+                  if (stage == "posted_wait") {
+                      if (postTappedAt == 0L) postTappedAt = now
+                      if (now - postTappedAt > 6000) {
+                          Engine.onPostSuccess(this)
+                      }
+                      return
+                  }
+
+                  // 3 minute timeout: stop, do not mark images, try again after gap.
+                  if (started > 0L && now - started > 3 * 60 * 1000L) {
+                      Engine.onPostFailed(this, "Post timed out")
+                      return
+                  }
+
+                  val root = rootInActiveWindow ?: return
+                  val pkg = root.packageName?.toString() ?: ""
+                  if (!Config.TIKTOK_PACKAGES.contains(pkg)) return
+
+                  // Account not ready screen: stop cleanly instead of tapping around.
+                  if (findText(root, listOf("Log in to TikTok", "Sign up for TikTok")) != null &&
+                      findText(root, listOf("Next", "Post")) == null
+                  ) {
+                      Engine.onPostFailed(this, "TikTok account not ready — open TikTok first, then Post Now")
+                      return
+                  }
+
+                  if (now - lastTapAt < 2500) return
+
+                  val postBtn = findText(root, listOf("Post"))
+                  val captionField = findCaptionField(root)
+
+                  // Final post screen: caption first (once), then Post.
+                  if (postBtn != null && captionField != null) {
+                      val caption = Config.pendingCaption(this)
+                      if (caption.isNotEmpty() && !Config.captionDone(this)) {
+                          clickNode(captionField)
+                          lastTapAt = now
+                          handler.postDelayed({
+                              try {
+                                  val r2 = rootInActiveWindow
+                                  val f2 = if (r2 != null) findCaptionField(r2) else null
+                                  if (f2 != null) {
+                                      val args = Bundle()
+                                      args.putCharSequence(
+                                          AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                                          caption
+                                      )
+                                      f2.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                                  }
+                              } catch (e: Exception) {
+                                  // caption is best-effort
+                              }
+                              Config.setCaptionDone(this, true)
+                          }, 1200)
+                          return
+                      }
+                      if (clickNode(postBtn)) {
+                          lastTapAt = now
+                          postTappedAt = now
+                          Config.setStage(this, "posted_wait")
+                          seenStage = "posted_wait"
+                      }
+                      return
+                  }
+
+                  // Post button without a visible caption field.
+                  if (postBtn != null && Config.captionDone(this)) {
+                      if (clickNode(postBtn)) {
+                          lastTapAt = now
+                          postTappedAt = now
+                          Config.setStage(this, "posted_wait")
+                          seenStage = "posted_wait"
+                      }
+                      return
+                  }
+
+                  // Middle steps.
+                  val nextBtn = findText(root, listOf("Next"))
+                  if (nextBtn != null) {
+                      if (clickNode(nextBtn)) lastTapAt = now
+                      return
+                  }
+                  val uploadBtn = findText(root, listOf("Upload", "Select multiple", "Select photos"))
+                  if (uploadBtn != null) {
+                      if (clickNode(uploadBtn)) lastTapAt = now
+                      return
+                  }
+
+                  // Coordinate fallback for Next/Post at the bottom area, only after
+                  // text search has failed for a while, and only a few times.
+                  if (started > 0L && now - started > 20000 && fallbackTaps < 3) {
+                      val metrics = resources.displayMetrics
+                      val x = metrics.widthPixels * 0.85f
+                      val y = metrics.heightPixels * 0.93f
+                      tapAt(x, y)
+                      fallbackTaps++
+                      lastTapAt = now
+                  }
+              }
+
+              private fun findCaptionField(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                  val byText = findText(
+                      root,
+                      listOf(
+                          "Add description", "Describe your video", "Add a caption",
+                          "Write a caption", "Add title", "Describe your post"
+                      )
+                  )
+                  if (byText != null) return byText
+                  return findEditable(root)
+              }
+
+              private fun findEditable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                  if (node.isEditable && node.isVisibleToUser) return node
+                  for (i in 0 until node.childCount) {
+                      val child = node.getChild(i) ?: continue
+                      val found = findEditable(child)
+                      if (found != null) return found
+                  }
+                  return null
+              }
+
+              // Exact-ish text / contentDescription search, visible nodes only.
+              private fun findText(
+                  node: AccessibilityNodeInfo,
+                  targets: List<String>
+              ): AccessibilityNodeInfo? {
+                  val text = node.text?.toString()?.trim() ?: ""
+                  val desc = node.contentDescription?.toString()?.trim() ?: ""
+                  for (t in targets) {
+                      if ((text.equals(t, ignoreCase = true) || desc.equals(t, ignoreCase = true)) &&
+                          node.isVisibleToUser
+                      ) {
+                          return node
+                      }
+                  }
+                  for (i in 0 until node.childCount) {
+                      val child = node.getChild(i) ?: continue
+                      val found = findText(child, targets)
+                      if (found != null) return found
+                  }
+                  return null
+              }
+
+              private fun clickNode(node: AccessibilityNodeInfo): Boolean {
+                  var cur: AccessibilityNodeInfo? = node
+                  var depth = 0
+                  while (cur != null && depth < 6) {
+                      if (cur.isClickable) {
+                          if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                      }
+                      cur = cur.parent
+                      depth++
+                  }
+                  val rect = Rect()
+                  node.getBoundsInScreen(rect)
+                  if (rect.width() > 0 && rect.height() > 0) {
+                      tapAt(rect.centerX().toFloat(), rect.centerY().toFloat())
+                      return true
+                  }
+                  return false
+              }
+
+              private fun tapAt(x: Float, y: Float) {
+                  try {
+                      val path = Path()
+                      path.moveTo(x, y)
+                      val gesture = GestureDescription.Builder()
+                          .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
+                          .build()
+                      dispatchGesture(gesture, null, null)
+                  } catch (e: Exception) {
+                      // ignore
+                  }
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/postx/Receivers.kt << 'EOF'
+          package com.sheraxkhan.postx
+
+          import android.app.Activity
+          import android.content.BroadcastReceiver
+          import android.content.ContentProvider
+          import android.content.ContentValues
+          import android.content.Context
+          import android.content.Intent
+          import android.database.Cursor
+          import android.net.Uri
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.ParcelFileDescriptor
+          import android.os.PowerManager
+          import android.view.WindowManager
+          import java.io.File
+          import java.io.FileNotFoundException
+
+          class AlarmReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (!Config.enabled(context) && Config.retryCount(context) == 0) return
+                  // Wake the phone briefly, show the full-screen fallback, then try
+                  // to open the transparent posting activity directly.
+                  try {
+                      val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                      val wl = pm.newWakeLock(
+                          PowerManager.PARTIAL_WAKE_LOCK, "PostX:alarm"
+                      )
+                      wl.acquire(60 * 1000L)
+                  } catch (e: Exception) {
+                      // ignore
+                  }
+                  Engine.notifyFullScreen(context)
+                  try {
+                      val i = Intent(context, PostActivity::class.java)
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      context.startActivity(i)
+                  } catch (e: Exception) {
+                      // Background launch blocked: the full-screen notification
+                      // above will open PostActivity instead.
+                  }
+              }
+          }
+
+          class BootReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (intent.action == Intent.ACTION_BOOT_COMPLETED && Config.enabled(context)) {
+                      Engine.scheduleNextSlot(context)
+                  }
+              }
+          }
+
+          // Transparent activity that kicks off one post, then closes.
+          class PostActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                  if (android.os.Build.VERSION.SDK_INT >= 27) {
+                      setShowWhenLocked(true)
+                      setTurnScreenOn(true)
+                  }
+                  Engine.startPost(this, false)
+                  Handler(Looper.getMainLooper()).postDelayed({ finish() }, 2000)
+              }
+          }
+
+          // Serves the copied slideshow images from our cache to TikTok.
+          class FileServeProvider : ContentProvider() {
+              override fun onCreate(): Boolean = true
+
+              override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+                  val name = uri.lastPathSegment ?: throw FileNotFoundException("no name")
+                  val safe = name.replace("/", "").replace("..", "")
+                  val ctx = context ?: throw FileNotFoundException("no context")
+                  val f = File(File(ctx.cacheDir, "postx"), safe)
+                  if (!f.exists()) throw FileNotFoundException(safe)
+                  return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
+              }
+
+              override fun getType(uri: Uri): String {
+                  val n = (uri.lastPathSegment ?: "").lowercase()
+                  return when {
+                      n.endsWith(".png") -> "image/png"
+                      n.endsWith(".webp") -> "image/webp"
+                      else -> "image/jpeg"
+                  }
+              }
+
+              override fun query(
+                  uri: Uri, projection: Array<out String>?, selection: String?,
+                  selectionArgs: Array<out String>?, sortOrder: String?
+              ): Cursor? = null
+
+              override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+              override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+              override fun update(
+                  uri: Uri, values: ContentValues?, selection: String?,
+                  selectionArgs: Array<out String>?
+              ): Int = 0
+          }
+          EOF
+
+          cat > app/src/main/res/drawable/ic_launcher_background.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#2A0A4A"
+                  android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_launcher_foreground.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#F107A3"
+                  android:pathData="M38,30 L82,54 L38,78 Z" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M46,42 L70,54 L46,66 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+
+          cat > app/src/main/res/values/strings.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">PostX</string>
+              <string name="accessibility_desc">PostX taps Next and Post in TikTok to publish your scheduled photo slideshows.</string>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/xml/accessibility_service.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagReportViewIds"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:description="@string/accessibility_desc"
+              android:notificationTimeout="100" />
+          EOF
+
+          cat > build.gradle.kts << 'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat > settings.gradle.kts << 'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PostX"
+          include(":app")
+          EOF
+
+          cat > app/keystore.b64 << 'EOF'
+          MIIJrAIBAzCCCXIGCSqGSIb3DQEHAaCCCWMEgglfMIIJWzCCA/cGCSqGSIb3DQEHBqCCA+gwggPkAgEAMIID3QYJKoZIhvcNAQcBMBwGCiqGSIb3DQEMAQYwDgQIVQ24LJ9hIQ8CAggAgIIDsBxbXpMHgHgsYiZjpLoRLkkkfBgGlF7PyG87WCxnc+p6rTYQZPjbadZZ
+          Qxiu5s5ZPuIGG/ItRu5B4umJXT6qbfwVXNsCoRonPKCWp7YSoqgB6WI4nMp0MThegP4NIyxVwYK8KR6sgwrE/Z0hP0o5zfcDMaybND9sCA02bn0AxkIZloZJzR12BmP8Xro8iKpqJyDEtChBp/kzeKddEVZ7yxwRpQyaaH6yLBGKmfWeq8cE3WxFz7WgR5eK0gw1/+Zd
+          SWJUcfJMujb5fuRceCj7bB/EcH51Xe3gc6yOrze7MoDE2koGWjUnESRtEOIO2jxxCZa1aW2/fCCyQ8lFHVfInDxFZtHkCAJK4Jauj428ykeoWll0rDwGxMrxABS/WmyaSRIYh+D9WabeuJtngdKQIQIP74Upux9YsYwJQNRCVn0AF97nwjwRgcvP+3g6WqpI2CoHQPru
+          kfIxI5dDnyA0/kyI7bITDthWB7g6jPQCKgxoeNhyz+k2XmvVH2FAKdaaaZk2vvbIOD7ASgYcdd+b+5l8MSzmVcRWA4rGKODxXWuWFHDX3LBk1nDwqonFZm6f2rGJ+5qP3quBzC6p2TMDXoQ5SnSuxp3eXd6KHg4DsTSWwipo7ZwdKcLlIiVhVPWjNCGFN3CCPoe77bK9
+          enO/gH+fLVyi+N1bb+o8BscIB83/zUh2YilPjMpHzbjre9VPzYWsxA5ayfNRxO0pFp44YwhZpb1l3mRYCFeOBlyGaR3b44gsLgjFQChKJCTll3UpycnwFb9YACzSzalDi91f8iacHdwByYdQELeRa8Xf71feWvnLiERlfRzqyAAR2O58EuVrf8sc2bNdtxWljyBaGwMh
+          S4ciYIYO5GFuRAwbpBci7u28CIy1YVCewFsgTK4rt58pqdnHG1GQRRIIHBbeb1aMm/eXO7k1iw0zFvOCP6LAybBBw/kwflqNjwNk+To9z6ZZjPW76gmxJt1Tlx0IjpviAmcvWMnnb25TfeeA0FJ1D2bksR5dIQAsHgpadfcVt8LxiW1+tmAvDhID1OAPEp0O4Bbvawrp
+          w9RL3MOkm1pNmQZ67QFf1WSy7bi7kLmSzF2ERuOWsCipsbnaP9O0OTETmzx9brXSgcJM95CptlQvQq+rPNPZtQMCucDfKeTe4HWoOm+YRgHkdmfMQHgcNffcgaDWllBuEpuGmllQHMMkjaQN1v0wI6FDH+HsMAGtWO61LHwu4uzVWc30SbFWVRiWu40VGUOVdlifCdOa
+          4StDMIIFXAYJKoZIhvcNAQcBoIIFTQSCBUkwggVFMIIFQQYLKoZIhvcNAQwKAQKgggTuMIIE6jAcBgoqhkiG9w0BDAEDMA4ECMd8A4W5LtlWAgIIAASCBMivnJ8wET3PySk01IWNTKSDzmrsAKTZ9/cX0bEdaEm5zpt6fWDwXzi4CTCgR33QRX+yZrsM8uBxIfduPesD
+          T4U1vmWFvbBq6aFg3ExVcUiEFX281/dttQqZ8uTxYF/+cL/g9AN/wn96MA1iI5bD1iYCm9R7NSWMASqGUsa8R+AXpq1jiyuRcqMYZ41vRgNJ8mbZRrvzz/CecvSRhjJd+q0SfNayyuLBDHSTZwDaBpBJjuKR8cYsECGlvWA0kthnov0nUsDyV6OFVY/WDuw0fGDXEXfu
+          /rXeGH4cLOqGMA7K+C/Cei21F23GkjBxI0eVoG5WszXpyoyc1u73dmVWI5M2Nxaqm92+LuL56JsTcZd2u9glIlRZsFO+hrP+5qEC++pqODxe5U50K0aQ6xQQW5rNj7j2KUqNDhqThyGGEK+qE70RxyAAvqmZarwqNcnZDgoUls86W+BNzZMAe2HS+BaLBBgL/NKT3XFB
+          Mx+o3JyBor5KZH0MGfG5HFHwSk47mgrG5yN1zix6nzyl0vbwrK5bpRygjrLLZ0DVx8uwiFq2CqUvWI6eDZY0kCsWt5fFtyWYcdz13dqc9AJt5Z5xnGSoXhVwGTya7XHTa1/ZhpVPwup2KrhI9zXn3FafVkHQocvS+BTpcVD6p/yk8K4G0+WliGX53D1bzYj/ymdY8DzP
+          MiHPnpTS9tuNcq5EabSZZGDiSsK+whJf0eXv8TI0az+NAK+dV8JoDqkLg9bT5EpOkaqU0garVJs8urKQW8yJIx2Ru+qpPTWUgSmvgdYAiAxoiaBfRZyaelcKOxoGNCgkaqS1zJCs4uohhqFOawgEaRNoEyQzLISGTFryfdWWo7f/FEbmJf8LpmfTnAS4ujDiOBOPoT/H
+          ulmKecwfilk8tEyDEDeKjfFoJT7rjfP1dGMHtGvXYOuHEbX3OVYfCVfdalrSkRaxfHE1mkd6rbWvZKI0rjS54uBAFH0reyH9ljPF9Y0Ka5T51HG8X56GDcBUVEsKyVvzB1pni4aQu/QaXT9wSqAFMv1p0C0rZGuChkBw7DhLmehmERYvbOHXUtQQ247gmBjEvMDt2atR
+          xX5sofb1jzDO9H1at1+Kw5iUz0wm1kchFkc4EPF3FIDeQvmknz1FiCwBuG1zycQPN0YJivIj+uyK65wBRUr6+cFyW/1jOcEQuHAm1O+2lgZJbeZU3BY0OT8bjHkaV37Awvaj56eDISAcpShd5GErkjRvvS9w+dYQGud05Wy+f22IuNoMZ1pWalnWQoH9pTEcmMVRxARG
+          GN9CiDCL9zAOzDtM5EmlqcPvmQSU7Gp6iDS+P2ZbS5VONE2URhPqsdfWKbo0gDs2HuKQJth9bczHVul7gYm886gxyNAOBFANTyJmR1hdMrcml3rQEcAaitApdau4a4mKPEHppyabSenUsTUTgfy+i6jo5ifEKcYZ5H2Se7EaoeoVqVfMCKWtPNwclPdU6DWU7IiESiK8
+          M24NZEjokHTzAgMOSC6XZxGrXor7casykVU/IarqjW+b/LqyLwAI4p9XPl1cygJD1QmBRsykk/fy14m9DHFRLcyldIOrYA2eVyTaCA11l/GPtqXXeC4JiZRCNLj8QsiKdf1BXo8nRwOuIEAW7/1J440xQDAZBgkqhkiG9w0BCRQxDB4KAHAAbwBzAHQAeDAjBgkqhkiG
+          9w0BCRUxFgQUC8u2Z+tf05h57N8bsPxt4106Pw8wMTAhMAkGBSsOAwIaBQAEFNLyAdY7ivZOsUzGgXjrpOk9RmF4BAhmxCL2Ml9Q0QICCAA=
+          EOF
+
+          base64 -d app/keystore.b64 > app/fixed.keystore
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PostX-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
