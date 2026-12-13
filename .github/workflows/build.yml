@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 37
-                  versionName = "4.6"
+                  versionCode = 38
+                  versionName = "4.7"
               }
 
               compileOptions {
@@ -4240,6 +4240,7 @@ jobs:
               private var waitingLoading = false
               private var loadWaitStreak = 0
               private var lastRoundAt = 0L
+              private var foreignSince = 0L
 
               // v3.71 performance: caches taake har round mein wohi mehnga kaam
               // dobara na ho (prefs reads, date format, tree scans). Behavior same.
@@ -5764,12 +5765,14 @@ jobs:
                   lastRoundAt = System.currentTimeMillis()
                   if (licBlocked()) { stopForDeactivation(); return }
                   if (!targetInFront()) {
-                      // TikTok samne nahi (popup / doosri app): hamesha ke liye
-                      // pause nahi hoga, thora wait karke khud dobara check hoga.
-                      // Pehle yahin kaam ruk jata tha aur play on lagta tha.
-                      handler.postDelayed({ if (running && s == session && !paused) round(s) }, 800)
-                      return
-                  }
+                      // TikTok samne nahi: sirf 5 second wait, phir bhi aage
+                      // barho taake koi clone/variant app kaam rok na sake.
+                      if (foreignSince == 0L) foreignSince = System.currentTimeMillis()
+                      if (System.currentTimeMillis() - foreignSince < 5000) {
+                          handler.postDelayed({ if (running && s == session && !paused) round(s) }, 800)
+                          return
+                      }
+                  } else foreignSince = 0L
                   foreignStrikes = 0
                   // Safety checks har cycle ke shuru mein: daily limit (sirf agar
                   // customer ne set ki ho) poori ho to ruk jao; smart break ka waqt
