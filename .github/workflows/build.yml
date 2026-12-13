@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 31
-                  versionName = "4.0"
+                  versionCode = 32
+                  versionName = "4.1"
               }
 
               compileOptions {
@@ -936,6 +936,8 @@ jobs:
           # placeholder icon lag jayega (asli icons ke liye folder upload karein).
           if ls icons/tapx_icon_*.png >/dev/null 2>&1; then
             cp icons/tapx_icon_*.png app/src/main/res/drawable-nodpi/
+          elif ls tapx_icon_*.png >/dev/null 2>&1; then
+            cp tapx_icon_*.png app/src/main/res/drawable-nodpi/
           else
             echo "WARNING: icons folder nahi mila, placeholder icons lag rahe hain"
             for i in $(seq -w 1 40); do
