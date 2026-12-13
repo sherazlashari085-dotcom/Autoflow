@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 34
-                  versionName = "4.3"
+                  versionCode = 37
+                  versionName = "4.6"
               }
 
               compileOptions {
@@ -3433,18 +3433,6 @@ jobs:
                   root.addView(updCard, lp(MATCH, WRAP, 0f, 10))
                   root.addView(linkCard("\u2706", "WhatsApp Support", "03458017143") { nav("support") }, lp(MATCH, WRAP, 0f, 10))
                   root.addView(linkCard("\u2B50", "Whitelist (VIP)", "In ko kabhi unfollow na kare") { nav("whitelist") }, lp(MATCH, WRAP, 0f, 10))
-                  val schedCard = card()
-                  schedCard.addView(titleTv("Schedule Timer"))
-                  schedCard.addView(subTv("Play dabane ke kitni der baad kaam khud shuru ho"))
-                  val ssp = View(this)
-                  schedCard.addView(ssp, LinearLayout.LayoutParams(MATCH, dp(8)))
-                  val delayNow = when (prefs.getInt("delayMin", 0)) { 15 -> "15 min"; 30 -> "30 min"; 60 -> "60 min"; else -> "Off" }
-                  schedCard.addView(chipRow(listOf("Off", "15 min", "30 min", "60 min"), delayNow) { sel ->
-                      val mins = sel.substringBefore(" ").toIntOrNull() ?: 0
-                      prefs.edit().putInt("delayMin", mins).apply()
-                      toast(if (mins == 0) "Schedule band" else "Kaam " + mins + " minute baad shuru hoga")
-                  })
-                  root.addView(schedCard, lp(MATCH, WRAP, 0f, 10))
                   root.addView(linkCard("\uD83D\uDD10", "PIN Lock", if ((prefs.getString("pinCode", "") ?: "").isEmpty()) "Band hai" else "ON hai") {
                       val input = EditText(this)
                       input.hint = "4 digit PIN (khali = band)"
@@ -3980,18 +3968,6 @@ jobs:
               // manual=true (Settings button): Later snooze aur once-per-session dono ignore,
               // result har haal mein bataya jata hai. manual=false: app khulne par khamosh check.
               private fun checkForUpdate(manual: Boolean = false, onDone: (() -> Unit)? = null) {
-                  // Apni app: purane seller ka update server band hai, warna woh
-                  // purani app ka update is app mein dikha deta. Apna update
-                  // server lagana ho to yahan apna version.json ka link lagega.
-                  if (manual) {
-                      onDone?.invoke()
-                      AlertDialog.Builder(this)
-                          .setTitle("Check for Updates")
-                          .setMessage("You are up to date \u2014 Version " + appVersionName() + " is the latest.")
-                          .setPositiveButton("OK", null)
-                          .show()
-                  }
-                  return
                   if (!manual) {
                       if (updateChecked) return
                       updateChecked = true
@@ -4004,7 +3980,7 @@ jobs:
                       var newerApk = ""
                       var failed = false
                       try {
-                          val url = java.net.URL("https://raw.githubusercontent.com/andrewtate6820-blip/autotap-updates/main/version.json?t=" + System.currentTimeMillis())
+                          val url = java.net.URL("https://raw.githubusercontent.com/sherazlashari085-dotcom/Autoflow/main/version.json?t=" + System.currentTimeMillis())
                           val conn = url.openConnection() as java.net.HttpURLConnection
                           conn.useCaches = false
                           conn.setRequestProperty("Cache-Control", "no-cache")
@@ -4309,7 +4285,6 @@ jobs:
                   var wait = b * (85 + (0..45).random()) / 100
                   // Safe Mode: har round ke baad insaan jaisi random rukawat,
                   // taake TikTok account restrict na kare
-                  if (prefs.getBoolean("safeMode", true)) wait += (400..1400).random().toLong()
                   return wait
               }
 
@@ -4972,11 +4947,10 @@ jobs:
               private fun applyWorkflow() {
                   speed = prefs.getInt("speed", speed)
                   // Safe Mode mein speed had se zyada nahi hogi
-                  if (prefs.getBoolean("safeMode", true) && speed > 4) speed = 4
                   val wfRaw = prefs.getString("wf", "follow") ?: "follow"
                   val wf = if (wfRaw.startsWith("ig") || wfRaw == "like" || wfRaw == "unlike") "follow" else wfRaw
                   wfKey = wf
-                  maxActions = prefs.getInt(when (wf) { "unfollow" -> "unfollowMax"; else -> "followMax" }, 5000)
+                  maxActions = Int.MAX_VALUE
                   tapCount = 0
                   paused = false
                   emptyRounds = 0
@@ -5060,16 +5034,10 @@ jobs:
                       refuseDeactivated()
                       return
                   }
-                  if (delaySecsLeft > 0) {
-                      cancelDelay()
-                      return
-                  }
                   if (!running && !Access.canRun(this)) {
                       startBtn.text = "TRIAL END"
-                      return
-                  }
-                  if (!running && prefs.getInt("delayMin", 0) > 0) {
-                      startDelay(prefs.getInt("delayMin", 0))
+                      statusLabel?.text = "TRIAL END"
+                      android.widget.Toast.makeText(this, "Free trial ended. Please buy membership on WhatsApp: 03458017143", android.widget.Toast.LENGTH_LONG).show()
                       return
                   }
                   running = !running
@@ -5082,7 +5050,6 @@ jobs:
                       val s = session
                       handler.postDelayed({ if (scanMode) scanRound(s) else round(s) }, 300)
                       startBarTicker()
-                      startShakeStop()
                   } else {
                       handler.removeCallbacksAndMessages(null)
                       hlHandler.removeCallbacks(barTicker)
@@ -5233,7 +5200,7 @@ jobs:
               private fun scanRound(s: Int) {
                   if (!running || s != session) return
                   if (licBlocked()) { stopForDeactivation(); return }
-                  if (checkBlocked()) { stopForBlock(); return }
+                  checkBlocked()
                   val before = scanSet.size
                   for (name in collectVisibleUsernames()) scanSet.add(name)
                   val added = scanSet.size - before
@@ -5761,7 +5728,7 @@ jobs:
                           return
                       }
                       val found = detectText()
-                      if (scanBlocked) { waitingLoading = false; stopForBlock(); return }
+                      if (scanBlocked) { waitingLoading = false }
                       val loading = loadingVisible()
                       val (fresh, _, freshKeys) = freshRects(found, loading)
                       // Confirm popup abhi tap hua tha: us ka rect fresh lag sakta hai
@@ -5809,18 +5776,8 @@ jobs:
                   // aaya ho to thora break lo. TikTok block message ki checking ab
                   // detection wale scan ke andar hi hoti hai (alag tree scan nahi),
                   // detectAsync ke jawab mein scanBlocked dekh kar foran ruk jate hain.
-                  val dailyCap = prefs.getInt("dailyCap", 0)
-                  if (dailyCap > 0 && prefs.getInt("stats_day_" + statsDayKey(), 0) >= dailyCap) {
-                      logHistory("Daily limit reached (" + dailyCap + ") - task stopped")
-                      if (running) toggle()
-                      startBtn.text = "DAILY LIMIT"
-                      paint(startBtn, "#D97706")
-                      return
-                  }
-                  if (tapCount >= nextBreakAt && tapCount < maxActions) { startBreak(s); return }
                   detectAsync { found ->
-                      if (running && s == session && scanBlocked) {
-                          stopForBlock()
+                      if (false) {
                       } else if (running && s == session) {
                           if (found.isEmpty() && markers.isEmpty() && loadWaitStreak < 2 && loadingVisible()) {
                               // List load ho rahi hai aur abhi button nazar nahi aa
