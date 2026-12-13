@@ -55,8 +55,8 @@ jobs:
                   applicationId = "com.sheraxkhan.postx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 4
-                  versionName = "1.3"
+                  versionCode = 6
+                  versionName = "1.5"
               }
 
               compileOptions {
@@ -79,10 +79,17 @@ jobs:
               <uses-permission android:name="android.permission.WAKE_LOCK" />
               <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+              <!-- Known TikTok packages + launcher intent so installed TikTok
+                   clones (label contains TikTok) can be listed for the Posting
+                   App selector without broad package access. -->
               <queries>
                   <package android:name="com.zhiliaoapp.musically" />
                   <package android:name="com.ss.android.ugc.trill" />
                   <package android:name="com.zhiliaoapp.musically.go" />
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent>
               </queries>
 
               <application
@@ -173,6 +180,31 @@ jobs:
 
               fun getFolderUri(ctx: Context): String = prefs(ctx).getString("folderUri", "") ?: ""
               fun setFolder(ctx: Context, uri: String, name: String) {
+                  val oldUri = getFolderUri(ctx)
+                  if (oldUri.isNotEmpty() && oldUri != uri) {
+                      // FOLDER CHANGED: clear every trace of the old folder so
+                      // an old-folder image can never be queued, previewed or
+                      // posted by mistake. Only the new folder is used now.
+                      prefs(ctx).edit()
+                          .remove("posted").remove("postedHashes")
+                          .remove("hashCache").remove("pendingKeys")
+                          .remove("pendingHashes").remove("pendingCaption")
+                          .remove("pendingApp").remove("lowAlertDate")
+                          .putString("stage", "idle").putLong("stageStart", 0L)
+                          .putInt("songState", 0).putString("songNote", "")
+                          .putBoolean("captionDone", false)
+                          .apply()
+                      try {
+                          val dir = java.io.File(ctx.cacheDir, "postx")
+                          if (dir.exists()) dir.listFiles()?.forEach { it.delete() }
+                      } catch (e: Exception) { }
+                      try {
+                          ctx.contentResolver.releasePersistableUriPermission(
+                              Uri.parse(oldUri),
+                              android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                          )
+                      } catch (e: Exception) { }
+                  }
                   prefs(ctx).edit().putString("folderUri", uri).putString("folderName", name).apply()
               }
               fun folderName(ctx: Context): String = prefs(ctx).getString("folderName", "") ?: ""
@@ -448,6 +480,24 @@ jobs:
                   prefs(ctx).edit().putString("pendingKeys", keys.joinToString("\n")).apply()
               }
 
+              // ---- Posting app (TikTok / Lite / Asia / clone) ----
+              fun postingApp(ctx: Context): String = prefs(ctx).getString("postingApp", "") ?: ""
+              fun setPostingApp(ctx: Context, v: String) { prefs(ctx).edit().putString("postingApp", v).apply() }
+              fun pendingApp(ctx: Context): String = prefs(ctx).getString("pendingApp", "") ?: ""
+              fun setPendingApp(ctx: Context, v: String) { prefs(ctx).edit().putString("pendingApp", v).apply() }
+
+              // ---- Add Song ----
+              fun addSong(ctx: Context): Boolean = prefs(ctx).getBoolean("addSong", true)
+              fun setAddSong(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("addSong", v).apply() }
+              // 0 = Trending, 1 = First song
+              fun songChoice(ctx: Context): Int = prefs(ctx).getInt("songChoice", 0)
+              fun setSongChoice(ctx: Context, v: Int) { prefs(ctx).edit().putInt("songChoice", v).apply() }
+              // 0 = not tried, 1 = sound screen opened, 2 = done or skipped
+              fun songState(ctx: Context): Int = prefs(ctx).getInt("songState", 0)
+              fun setSongState(ctx: Context, v: Int) { prefs(ctx).edit().putInt("songState", v).apply() }
+              fun songNote(ctx: Context): String = prefs(ctx).getString("songNote", "") ?: ""
+              fun setSongNote(ctx: Context, v: String) { prefs(ctx).edit().putString("songNote", v).apply() }
+
               fun captionDone(ctx: Context): Boolean = prefs(ctx).getBoolean("captionDone", false)
               fun setCaptionDone(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("captionDone", v).apply() }
 
@@ -470,7 +520,10 @@ jobs:
                   return cal.timeInMillis
               }
 
-              // List image files in the selected folder, sorted by name.
+              // List image files in the SELECTED folder only (top level;
+              // subfolders are NOT included), sorted by name. This is the
+              // only image source in the whole app: no system gallery scan, no
+              // gallery scan, nothing outside the persisted tree grant.
               fun listImages(ctx: Context): List<Img> {
                   val treeStr = getFolderUri(ctx)
                   if (treeStr.isEmpty()) return emptyList()
@@ -492,6 +545,7 @@ jobs:
                               val mime = cur.getString(2) ?: ""
                               val size = if (cur.isNull(3)) 0L else cur.getLong(3)
                               val lower = name.lowercase(Locale.US)
+                              if (mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
                               val isImg = mime.startsWith("image/") || lower.endsWith(".jpg") ||
                                   lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp")
                               if (!isImg) continue
@@ -509,6 +563,44 @@ jobs:
               fun remainingImages(ctx: Context): List<Img> {
                   val posted = postedSet(ctx)
                   return listImages(ctx).filter { !posted.contains(it.key) }
+              }
+
+              // HARD FOLDER GUARD: true only if EVERY image is a direct
+              // child document of the one selected folder tree. Checks the
+              // tree authority, the tree document id, each document id, and
+              // that each id is really listed among the selected folder's
+              // own children. Anything outside fails the whole post.
+              fun verifyInsideSelectedFolder(ctx: Context, imgs: List<Img>): Boolean {
+                  val treeStr = getFolderUri(ctx)
+                  if (treeStr.isEmpty() || imgs.isEmpty()) return false
+                  return try {
+                      val tree = Uri.parse(treeStr)
+                      if (!DocumentsContract.isTreeUri(tree)) return false
+                      val rootId = DocumentsContract.getTreeDocumentId(tree)
+                      val childIds = HashSet<String>()
+                      val childrenUri =
+                          DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId)
+                      ctx.contentResolver.query(
+                          childrenUri,
+                          arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                          null, null, null
+                      )?.use { cur ->
+                          while (cur.moveToNext()) {
+                              cur.getString(0)?.let { childIds.add(it) }
+                          }
+                      }
+                      if (childIds.isEmpty()) return false
+                      imgs.all { img ->
+                          img.uri.authority == tree.authority &&
+                              DocumentsContract.isTreeUri(img.uri) &&
+                              DocumentsContract.getTreeDocumentId(img.uri) == rootId &&
+                              DocumentsContract.getDocumentId(img.uri) == img.docId &&
+                              img.docId != rootId &&
+                              childIds.contains(img.docId)
+                      }
+                  } catch (e: Exception) {
+                      false
+                  }
               }
           }
           EOF
@@ -808,16 +900,62 @@ jobs:
               private const val ALARM_REQ = 7001
               private const val CHANNEL_ID = "postx"
 
-              fun tiktokPackage(ctx: Context): String? {
+              data class TikTokApp(val label: String, val pkg: String)
+
+              // All installed TikTok apps: known packages + any launchable app
+              // whose label contains "TikTok" (catches clones). Manifest <queries>
+              // declares the launcher intent, so no broad package access is needed.
+              fun installedTikTokApps(ctx: Context): List<TikTokApp> {
+                  val pm = ctx.packageManager
+                  val found = LinkedHashMap<String, String>()
                   for (pkg in Config.TIKTOK_PACKAGES) {
                       try {
-                          ctx.packageManager.getPackageInfo(pkg, 0)
-                          return pkg
-                      } catch (e: PackageManager.NameNotFoundException) {
-                          // try next
+                          val ai = pm.getApplicationInfo(pkg, 0)
+                          found[pkg] = pm.getApplicationLabel(ai).toString()
+                      } catch (e: Exception) {
+                          // not installed
                       }
                   }
-                  return null
+                  try {
+                      val intent = Intent(Intent.ACTION_MAIN)
+                      intent.addCategory(Intent.CATEGORY_LAUNCHER)
+                      for (ri in pm.queryIntentActivities(intent, 0)) {
+                          val pkg = ri.activityInfo.packageName ?: continue
+                          val label = ri.loadLabel(pm).toString()
+                          if (label.contains("TikTok", ignoreCase = true) && !found.containsKey(pkg)) {
+                              found[pkg] = label
+                          }
+                      }
+                  } catch (e: Exception) {
+                      // known packages above still work
+                  }
+                  return found.entries.map { TikTokApp(it.value, it.key) }
+              }
+
+              fun isInstalled(ctx: Context, pkg: String): Boolean {
+                  if (pkg.isEmpty()) return false
+                  return try {
+                      ctx.packageManager.getPackageInfo(pkg, 0)
+                      true
+                  } catch (e: Exception) {
+                      false
+                  }
+              }
+
+              // The user-selected Posting App; falls back to the first installed
+              // TikTok app if the selected one was uninstalled.
+              fun tiktokPackage(ctx: Context): String? {
+                  val selected = Config.postingApp(ctx)
+                  if (selected.isNotEmpty() && isInstalled(ctx, selected)) return selected
+                  val apps = installedTikTokApps(ctx)
+                  if (apps.isEmpty()) return null
+                  if (selected.isNotEmpty()) {
+                      Config.setLastResult(
+                          ctx,
+                          "Selected posting app not found — using " + apps[0].label + " instead"
+                      )
+                  }
+                  return apps[0].pkg
               }
 
               // Start one slideshow post now. Returns true if the share to TikTok was launched.
@@ -869,7 +1007,22 @@ jobs:
                       notify(ctx, "PostX", "TikTok app not found")
                       return false
                   }
-                  val picked = pickedSlideshow
+                  // STRICT GROUP: exactly the selected images-per-slideshow go in
+                  // this one post; the rest stay queued for the next posts.
+                  val picked = pickedSlideshow.take(need)
+                  check(picked.size == need) { "Slideshow group incomplete" }
+                  // HARD FOLDER GUARD: every image must belong to the one
+                  // selected folder. If even one is outside, stop the post
+                  // before copying/sharing anything; nothing is marked.
+                  if (!Config.verifyInsideSelectedFolder(ctx, picked)) {
+                      val msg = "Post stopped: an image was outside the " +
+                          "selected folder (" + Config.folderName(ctx) + "). " +
+                          "Only this folder will be used — no other folder " +
+                          "or gallery image was touched, and no image was marked."
+                      Config.setLastResult(ctx, msg)
+                      notify(ctx, "PostX", "Post stopped — image outside selected folder")
+                      return false
+                  }
                   // Copy picked images into our cache so TikTok can always read them
                   // through our own file provider, whatever the folder permission state is.
                   val dir = File(ctx.cacheDir, "postx")
@@ -905,9 +1058,18 @@ jobs:
                           ctx,
                           if (caps.isEmpty()) "" else caps[Config.captionIndex(ctx) % caps.size]
                       )
+                      check(uris.size == need) { "Image count mismatch" }
                       Config.setCaptionDone(ctx, false)
+                      Config.setSongState(ctx, 0)
+                      Config.setSongNote(ctx, "")
+                      Config.setPendingApp(ctx, pkg)
                       Config.setStage(ctx, "sharing")
-                      Config.setLastResult(ctx, "Posting slideshow (" + need + " images)...")
+                      Config.setLastResult(
+                          ctx,
+                          "Posting 1 slideshow: " + need + " images only, " +
+                            "from folder " + Config.folderName(ctx) + ". " +
+                              "Next group will post after the gap."
+                      )
 
                       val intent = Intent(Intent.ACTION_SEND_MULTIPLE)
                       intent.type = "image/*"
@@ -918,6 +1080,15 @@ jobs:
                       val clip = ClipData.newRawUri("images", uris[0])
                       for (i in 1 until uris.size) clip.addItem(ClipData.Item(uris[i]))
                       intent.clipData = clip
+                      // Grant read access for EVERY image to the selected app only,
+                      // so TikTok uses these shared images instead of its gallery.
+                      for (u in uris) {
+                          try {
+                              ctx.grantUriPermission(pkg, u, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                          } catch (e: Exception) {
+                              // clipData grant above is the fallback
+                          }
+                      }
                       ctx.startActivity(intent)
                       return true
                   } catch (e: Exception) {
@@ -1016,9 +1187,11 @@ jobs:
                   Config.advanceCaption(ctx)
                   Config.setRetryCount(ctx, 0)
                   Config.setStage(ctx, "idle")
+                  val note = Config.songNote(ctx)
                   Config.setLastResult(
                       ctx,
-                      "Posted OK. Today: " + Config.todayCount(ctx) + " of " + Config.perDay(ctx)
+                      "Posted OK. Today: " + Config.todayCount(ctx) + " of " + Config.perDay(ctx) +
+                          (if (note.isNotEmpty()) " (" + note + ")" else "")
                   )
                   notify(ctx, "PostX", "Slideshow posted (" + Config.todayCount(ctx) + "/" + Config.perDay(ctx) + " today)")
                   if (Config.enabled(ctx)) {
@@ -1466,7 +1639,7 @@ jobs:
                   val sub = label("Auto Slideshow Poster for TikTok", 15f, "#A9BCD9")
                   sub.gravity = Gravity.CENTER
                   root.addView(sub)
-                  val dev = label("Developed by Sheraz Lashari  •  v1.3", 12f, "#7E93B8")
+                  val dev = label("Developed by Sheraz Lashari  •  v1.5", 12f, "#7E93B8")
                   dev.gravity = Gravity.CENTER
                   root.addView(dev)
 
@@ -1630,6 +1803,43 @@ jobs:
                           13f, "#A9BCD9"
                       )
                   )
+
+                  // Posting App selector: every installed TikTok app / clone.
+                  setCard.addView(label("Posting App (which TikTok account app posts)"))
+                  val tikTokApps = Engine.installedTikTokApps(this)
+                  if (tikTokApps.isEmpty()) {
+                      setCard.addView(
+                          label("No TikTok app found on this phone", 13f, "#A9BCD9")
+                      )
+                  } else {
+                      val appItems = tikTokApps.map { it.label + "  (" + it.pkg + ")" }
+                      var appIndex = tikTokApps.indexOfFirst {
+                          it.pkg == Config.postingApp(this)
+                      }
+                      if (appIndex < 0) appIndex = 0
+                      setCard.addView(spinner(appItems, appIndex) { pos ->
+                          Config.setPostingApp(this, tikTokApps[pos].pkg)
+                          refreshStatus()
+                      })
+                      if (Config.postingApp(this).isEmpty()) {
+                          Config.setPostingApp(this, tikTokApps[0].pkg)
+                      }
+                  }
+
+                  val songSwitch = Switch(this)
+                  songSwitch.text = "Add Song (auto music on every slideshow)"
+                  songSwitch.textSize = 15f
+                  songSwitch.setTextColor(Color.parseColor("#F4F8FF"))
+                  songSwitch.isChecked = Config.addSong(this)
+                  songSwitch.setOnCheckedChangeListener { _, on ->
+                      if (!refreshing) Config.setAddSong(this, on)
+                  }
+                  setCard.addView(songSwitch)
+                  setCard.addView(label("Song choice"))
+                  val songItems = listOf("Trending song", "First song")
+                  setCard.addView(spinner(songItems, Config.songChoice(this)) { pos ->
+                      Config.setSongChoice(this, pos)
+                  })
 
                   setCard.addView(label("Daily start time"))
                   timeBtn = neonButton(startTimeText(), false)
@@ -1827,7 +2037,7 @@ jobs:
 
               private fun whatsappSupport() {
                   val msg = "Assalam-o-Alaikum! I need help with PostX.\n" +
-                      "App version: v1.3\n" +
+                      "App version: v1.5\n" +
                       "Device ID: " + License.deviceId(this)
                   try {
                       val url = "https://wa.me/923458017143?text=" +
@@ -1947,7 +2157,11 @@ jobs:
                           // keep default name
                       }
                       Config.setFolder(this, uri.toString(), name)
-                      Config.setLastResult(this, "Folder selected: " + name)
+                      Config.setLastResult(
+                this,
+                "Folder selected: " + name +
+                    " — only this folder will be used"
+            )
                       refreshAll()
                   }
               }
@@ -2010,7 +2224,8 @@ jobs:
                           next.size + " new left, need " + Config.perPost(this) + ")"
                       return
                   }
-                  previewLabel.text = "These " + next.size + " images will post next:"
+                  previewLabel.text = "Next post: " + next.size + " images only " +
+                          "(one slideshow). The rest stay for later posts:"
                   for (img in next) {
                       val iv = ImageView(this)
                       val lp = LinearLayout.LayoutParams(dp(64), dp(64))
@@ -2048,6 +2263,9 @@ jobs:
                       total = all.size
                       remaining = all.count { !posted.contains(it.key) }
                       folderView.text = "Folder: " + Config.folderName(this) +
+                          "\nOnly this folder will be used. No other folder " +
+                          "or gallery image will be touched." +
+                          "\nImages in this folder only (subfolders are not included)." +
                           "\nTotal images: " + total + "   Remaining: " + remaining
                   }
                   accessView.text = "Status: " + if (accessibilityOn()) "ON" else "OFF"
@@ -2062,6 +2280,13 @@ jobs:
                           "\nToday posted: " + Config.todayCount(this) + " of " + Config.perDay(this) +
                           "\nNext post: " + next +
                           "\nRemaining images: " + remaining + " of " + total +
+                          "\nSlideshow posts left in folder: " +
+                              (if (Config.perPost(this) > 0) remaining / Config.perPost(this) else 0) +
+                              " (" + Config.perPost(this) + " images each)" +
+                          "\nPosting app: " + postingAppText() +
+                          "\nAdd Song: " + (if (Config.addSong(this))
+                              "ON (" + (if (Config.songChoice(this) == 0) "Trending" else "First song") + ")"
+                          else "OFF") +
                           "\nDaily posting: " + (if (Config.enabled(this)) "ON" else "OFF") +
                           (if (Config.pausedToday(this)) "  •  PAUSED for today" else "") +
                           "\nSleep time: " + (if (Config.sleepEnabled(this))
@@ -2073,6 +2298,14 @@ jobs:
                           (if (Engine.folderLow(this, remaining))
                               "\n⚠ Folder low: less than 2 days of images left. Add more images."
                           else "")
+              }
+
+              private fun postingAppText(): String {
+                  val apps = Engine.installedTikTokApps(this)
+                  if (apps.isEmpty()) return "No TikTok app found"
+                  val sel = apps.firstOrNull { it.pkg == Config.postingApp(this) }
+                  return if (sel != null) sel.label + " (" + sel.pkg + ")"
+                  else apps[0].label + " (" + apps[0].pkg + ")"
               }
 
               private fun toast(msg: String) {
@@ -2105,6 +2338,11 @@ jobs:
               private var fallbackTaps = 0
               private var postTappedAt = 0L
               private var seenStage = ""
+              private var songOpenedAt = 0L
+              private var songTaps = 0
+              private var songRowTapped = false
+              private var postScreenSeenAt = 0L
+              private var gallerySeenAt = 0L
 
               private val loop = object : Runnable {
                   override fun run() {
@@ -2147,6 +2385,11 @@ jobs:
                       seenStage = stage
                       fallbackTaps = 0
                       postTappedAt = 0L
+                      songOpenedAt = 0L
+                      songTaps = 0
+                      songRowTapped = false
+                      postScreenSeenAt = 0L
+                      gallerySeenAt = 0L
                   }
                   val now = System.currentTimeMillis()
                   val started = Config.stageStart(this)
@@ -2168,7 +2411,10 @@ jobs:
 
                   val root = rootInActiveWindow ?: return
                   val pkg = root.packageName?.toString() ?: ""
-                  if (!Config.TIKTOK_PACKAGES.contains(pkg)) return
+                  // Only drive the selected Posting App (clone-safe); known
+                  // TikTok packages are also accepted as a fallback.
+                  val pendingApp = Config.pendingApp(this)
+                  if (pkg != pendingApp && !Config.TIKTOK_PACKAGES.contains(pkg)) return
 
                   // Account not ready screen: stop cleanly instead of tapping around.
                   if (findText(root, listOf("Log in to TikTok", "Sign up for TikTok")) != null &&
@@ -2182,6 +2428,41 @@ jobs:
 
                   val postBtn = findText(root, listOf("Post"))
                   val captionField = findCaptionField(root)
+
+                  // ---- Add Song step (before caption/Post) ----
+                  if (Config.addSong(this) && Config.songState(this) != 2) {
+                      if (handleSongStep(root, postBtn, now)) return
+                  }
+
+                  // ---- Gallery guard ----
+                  // NEVER tap "Select multiple" / "Upload" / "Select photos":
+                  // that opens TikTok's full gallery and every folder image gets
+                  // selected into one post (the v1.3 bug). If TikTok shows its
+                  // gallery picker instead of the shared group, stop safely;
+                  // images stay unmarked and retry later.
+                  val galleryBtn = findText(
+                      root, listOf(
+                          "Select multiple", "Select photos", "Upload",
+                          "Select from gallery", "Choose photos", "Add photos"
+                      )
+                  )
+                  if (galleryBtn != null && postBtn == null &&
+                      findText(root, listOf("Next")) == null
+                  ) {
+                      if (gallerySeenAt == 0L) gallerySeenAt = now
+                      if (now - gallerySeenAt > 5000) {
+                          Engine.onPostFailed(
+                              this,
+                              "TikTok opened its gallery instead of the shared " +
+                                  Config.perPost(this) + " images — post stopped, " +
+                                  "no images marked and no gallery image was used. " +
+                                      "Only the selected folder is ever used. " +
+                                      "Open the selected TikTok app, " +
+                                  "then Post Now again."
+                          )
+                      }
+                      return
+                  }
 
                   // Final post screen: caption first (once), then Post.
                   if (postBtn != null && captionField != null) {
@@ -2234,11 +2515,6 @@ jobs:
                       if (clickNode(nextBtn)) lastTapAt = now
                       return
                   }
-                  val uploadBtn = findText(root, listOf("Upload", "Select multiple", "Select photos"))
-                  if (uploadBtn != null) {
-                      if (clickNode(uploadBtn)) lastTapAt = now
-                      return
-                  }
 
                   // Coordinate fallback for Next/Post at the bottom area, only after
                   // text search has failed for a while, and only a few times.
@@ -2250,6 +2526,125 @@ jobs:
                       fallbackTaps++
                       lastTapAt = now
                   }
+              }
+
+              // Returns true if the song step consumed this tick.
+              // State 0: on the post screen, tap Add sound/Music.
+              // State 1: on the sound screen, pick a song, then Done/Use.
+              // Any failure: mark skipped with a note and let posting continue.
+              private fun handleSongStep(
+                  root: AccessibilityNodeInfo,
+                  postBtn: AccessibilityNodeInfo?,
+                  now: Long
+              ): Boolean {
+                  val state = Config.songState(this)
+                  if (state == 0) {
+                      if (postBtn == null) return false
+                      if (postScreenSeenAt == 0L) postScreenSeenAt = now
+                      val addBtn = findText(
+                          root,
+                          listOf("Add sound", "Add music", "Music", "Sounds", "Sound")
+                      )
+                      if (addBtn != null) {
+                          if (clickNode(addBtn)) {
+                              lastTapAt = now
+                              songOpenedAt = now
+                              songTaps = 0
+                              Config.setSongState(this, 1)
+                          }
+                          return true
+                      }
+                      // Give the post screen a few seconds to show Add sound.
+                      if (now - postScreenSeenAt < 6000) return true
+                      Config.setSongState(this, 2)
+                      Config.setSongNote(this, "Song button not found — posted without song")
+                      return false
+                  }
+                  // State 1: sound picker open (or opening).
+                  // If we are back on the post screen after tapping a song row,
+                  // TikTok applied the song directly — done.
+                  if (postBtn != null && songRowTapped) {
+                      Config.setSongState(this, 2)
+                      Config.setSongNote(this, "Song added")
+                      return false
+                  }
+                  if (songOpenedAt == 0L) songOpenedAt = now
+                  if (now - songOpenedAt > 25000 || songTaps > 6) {
+                      // Give up on the song, go back, and post without it.
+                      performGlobalAction(GLOBAL_ACTION_BACK)
+                      lastTapAt = now
+                      Config.setSongState(this, 2)
+                      Config.setSongNote(this, "Song not added — posted without song")
+                      return true
+                  }
+                  val useBtn = findText(
+                      root,
+                      listOf("Use this sound", "Use sound", "Done", "Confirm", "Save")
+                  )
+                  if (useBtn != null && songRowTapped) {
+                      if (clickNode(useBtn)) {
+                          lastTapAt = now
+                          songTaps++
+                          Config.setSongState(this, 2)
+                          Config.setSongNote(this, "Song added")
+                      }
+                      return true
+                  }
+                  if (Config.songChoice(this) == 0 && songTaps == 0) {
+                      val trending = findText(root, listOf("Trending", "Popular", "For You"))
+                      if (trending != null) {
+                          if (clickNode(trending)) {
+                              lastTapAt = now
+                              songTaps++
+                          }
+                          return true
+                      }
+                  }
+                  // Tap the first song row: a wide clickable node in the middle
+                  // of the screen (below the search/tabs area).
+                  val row = findSongRow(root)
+                  if (row != null) {
+                      if (clickNode(row)) {
+                          lastTapAt = now
+                          songTaps++
+                          songRowTapped = true
+                      }
+                      return true
+                  }
+                  // Nothing recognisable yet; wait, timeout above protects us.
+                  return true
+              }
+
+              private fun findSongRow(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                  val metrics = resources.displayMetrics
+                  val w = metrics.widthPixels
+                  val h = metrics.heightPixels
+                  var best: AccessibilityNodeInfo? = null
+                  var bestTop = Int.MAX_VALUE
+                  fun walk(node: AccessibilityNodeInfo) {
+                      if (node.isClickable && node.isVisibleToUser) {
+                          val r = Rect()
+                          node.getBoundsInScreen(r)
+                          val wide = r.width() > w * 0.55
+                          val tallEnough = r.height() in (h / 25)..(h / 5)
+                          val inMiddle = r.top > h * 0.22 && r.top < h * 0.85
+                          val txt = (node.text?.toString() ?: "") +
+                              (node.contentDescription?.toString() ?: "")
+                          val notTab = !txt.contains("Trending", true) &&
+                              !txt.contains("Favorites", true) &&
+                              !txt.contains("Search", true)
+                          if (wide && tallEnough && inMiddle && notTab && r.top < bestTop) {
+                              best = node
+                              bestTop = r.top
+                          }
+                      }
+                      for (i in 0 until node.childCount) {
+                          val c = node.getChild(i) ?: continue
+                          walk(c)
+                      }
+                  }
+                  walk(root)
+                  return best
               }
 
               private fun findCaptionField(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
