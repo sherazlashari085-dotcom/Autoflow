@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 32
-                  versionName = "4.1"
+                  versionCode = 33
+                  versionName = "4.2"
               }
 
               compileOptions {
@@ -3512,13 +3512,13 @@ jobs:
               // ---------- ONBOARDING ----------
               private fun onboardingScreen(root: LinearLayout) {
                   root.addView(wordmark(40f), lp(MATCH, WRAP, 0f, 8))
-                  val sub = tv("TikTok Follow / Unfollow auto karein", 15f, cMuted, false)
+                  val sub = tv("Auto Follow / Unfollow for TikTok", 15f, cMuted, false)
                   sub.gravity = Gravity.CENTER
                   root.addView(sub, lp(MATCH, WRAP, 0f, 16))
                   val steps = listOf(
-                      "1. Accessibility ON karein" to "Start Service dabane par app khud bata degi kahan ON karna hai.",
-                      "2. Follow ya Unfollow chunein" to "Home screen par mode select karein, TikTok khulega.",
-                      "3. List khol kar Play dabayein" to "Floating panel mein Play dabate hi kaam shuru. 1 week free trial hai, koi card nahi chahiye."
+                      "1. Turn ON Accessibility" to "Tap Start Service and the app will guide you to turn it on.",
+                      "2. Choose Follow or Unfollow" to "Select a mode on the Home screen and TikTok will open.",
+                      "3. Open a list and press Play" to "Press Play on the floating panel to start. 1 week free trial, no card required."
                   )
                   for ((title, body) in steps) {
                       val c = card()
@@ -3526,7 +3526,7 @@ jobs:
                       c.addView(subTv(body))
                       root.addView(c, lp(MATCH, WRAP, 0f, 10))
                   }
-                  val startBtn2 = gradBtn("Shuru Karein") {
+                  val startBtn2 = gradBtn("Get Started") {
                       prefs.edit().putBoolean("onboarded", true).apply()
                       nav("home")
                   }
@@ -3565,7 +3565,7 @@ jobs:
               // ---------- APP ICONS ----------
               private fun iconsScreen(root: LinearLayout) {
                   screenHeader(root, "App Icon", "settings")
-                  val sub = tv("Jo icon pasand aye us par tap karein. Phone ki home screen par TapX ka icon badal jayega.", 13f, cMuted, false)
+                  val sub = tv("Tap the icon you like. The TapX icon on your home screen will change.", 13f, cMuted, false)
                   root.addView(sub, lp(MATCH, WRAP, 0f, 12))
                   val iconOptions = (1..40).map { i ->
                       Triple("Style " + i, "Icon" + String.format("%02d", i), "#8B2FFF")
@@ -3616,7 +3616,7 @@ jobs:
                               toast("App icon " + name + " ho gaya")
                               render()
                           } catch (e: Exception) {
-                              toast("Icon nahi badla, dobara try karein")
+                              toast("Icon did not change, please try again")
                           }
                       }
                       row.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
