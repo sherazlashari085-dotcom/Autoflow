@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 33
-                  versionName = "4.2"
+                  versionCode = 34
+                  versionName = "4.3"
               }
 
               compileOptions {
@@ -4630,7 +4630,7 @@ jobs:
                   override fun run() {
                       // Ticker sirf kaam chalte hue aur panel nazar aate hue chalega;
                       // READY/PAUSED/hidden halat mein har second jaagna band.
-                      if (!running || paused || panel?.visibility != View.VISIBLE) return
+                      if (!running || paused) return
                       elapsedSecs++
                       refreshBar()
                       // Watchdog: kaam kahin atak jaye to 20 second baad khud
@@ -4647,7 +4647,7 @@ jobs:
 
               private fun startBarTicker() {
                   hlHandler.removeCallbacks(barTicker)
-                  if (running && !paused && panel?.visibility == View.VISIBLE) {
+                  if (running && !paused) {
                       hlHandler.postDelayed(barTicker, 1000)
                   }
               }
@@ -4702,7 +4702,18 @@ jobs:
                   paintNeon(playBtn)
                   playBtnRef = playBtn
                   playBtn.setOnClickListener {
-                      if (paused) resumeRun() else if (!running) toggle()
+                      when {
+                          paused -> resumeRun()
+                          !running -> toggle()
+                          else -> {
+                              // Loop atak chuka hai: naya session shuru karo
+                              session++
+                              lastRoundAt = System.currentTimeMillis()
+                              val rs = session
+                              handler.postDelayed({ if (scanMode) scanRound(rs) else round(rs) }, 200)
+                              refreshBar()
+                          }
+                      }
                   }
                   root.addView(playBtn, iconParams(58))
                   val pauseBtn = iconBtn("||", "#1E1145", "#F15BFF", 14f)
