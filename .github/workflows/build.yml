@@ -1,4 +1,4 @@
-name: Build APK
+name: Build TapX
 
 on:
   push:
@@ -85,8 +85,8 @@ jobs:
                   applicationId = "com.sheraxkhan.tapx"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 26
-                  versionName = "3.5"
+                  versionCode = 31
+                  versionName = "4.0"
               }
 
               compileOptions {
@@ -3898,9 +3898,9 @@ jobs:
               // Cache-buster lazmi hai: raw.githubusercontent purani file cache se
               // de sakta hai, jis se block/unblock der se lagta tha.
               private fun checkBlocklist() {
-                  // Apni app: purane seller ki blocklist band hai, woh is app ko
-                  // deactivate nahi kar sakta. Apna server lagana ho to yahan lagega.
-                  return
+                  // Sheraz ki apni repo: blocked.json = poori app band,
+                  // expired.json = sirf subscription khatam. Admin HTML se
+                  // file bana kar repo ke root mein upload hoti hai.
                   val now = System.currentTimeMillis()
                   if (blockCheckRunning) return
                   if (now - lastBlockCheckAt < 60_000L) return
@@ -3909,34 +3909,41 @@ jobs:
                   if (isBlocked()) showBlockedDialog()
                   Thread {
                       try {
-                          val url = java.net.URL("https://raw.githubusercontent.com/andrewtate6820-blip/autotap-updates/main/blocked.json?t=" + System.currentTimeMillis())
-                          val conn = url.openConnection() as java.net.HttpURLConnection
-                          conn.useCaches = false
-                          conn.setRequestProperty("Cache-Control", "no-cache")
-                          conn.connectTimeout = 8000
-                          conn.readTimeout = 8000
-                          if (conn.responseCode != 200) return@Thread
-                          val text = conn.inputStream.bufferedReader().readText()
-                          val arr = org.json.JSONArray(text)
                           val myHash = deviceIdHash()
-                          var found = false
-                          for (i in 0 until arr.length()) {
-                              if (arr.optString(i).trim().lowercase() == myHash) { found = true; break }
-                          }
-                          val was = isBlocked()
-                          prefs.edit().putBoolean("licBlocked", found).apply()
-                          if (found && !was) {
-                              runOnUiThread {
-                                  AutoClickService.instance?.uiEmergencyStop()
-                                  AutoClickService.instance?.closePanel()
-                                  showBlockedDialog()
-                                  render()
+                          for ((file, key) in listOf("blocked.json" to "licBlocked", "expired.json" to "licExpired")) {
+                              try {
+                                  val url = java.net.URL("https://raw.githubusercontent.com/sherazlashari085-dotcom/Autoflow/main/" + file + "?t=" + System.currentTimeMillis())
+                                  val conn = url.openConnection() as java.net.HttpURLConnection
+                                  conn.useCaches = false
+                                  conn.setRequestProperty("Cache-Control", "no-cache")
+                                  conn.connectTimeout = 8000
+                                  conn.readTimeout = 8000
+                                  if (conn.responseCode != 200) continue
+                                  val text = conn.inputStream.bufferedReader().readText().trim()
+                                  val arr = if (text.startsWith("{")) {
+                                      val obj = org.json.JSONObject(text)
+                                      obj.optJSONArray("blocked") ?: obj.optJSONArray("expired") ?: org.json.JSONArray()
+                                  } else org.json.JSONArray(text)
+                                  var found = false
+                                  for (i in 0 until arr.length()) {
+                                      if (arr.optString(i).trim().lowercase() == myHash) { found = true; break }
+                                  }
+                                  val was = prefs.getBoolean(key, false)
+                                  prefs.edit().putBoolean(key, found).apply()
+                                  if (key == "licBlocked" && found && !was) {
+                                      runOnUiThread {
+                                          AutoClickService.instance?.uiEmergencyStop()
+                                          AutoClickService.instance?.closePanel()
+                                          showBlockedDialog()
+                                          render()
+                                      }
+                                  } else if (found != was) {
+                                      runOnUiThread { render() }
+                                  }
+                              } catch (e: Exception) {
+                                  // File na mile / internet na ho to purani halat barqarar
                               }
-                          } else if (!found && was) {
-                              runOnUiThread { render() }
                           }
-                      } catch (e: Exception) {
-                          // Internet na ho to purani halat barqarar (fail-open)
                       } finally {
                           blockCheckRunning = false
                       }
@@ -4254,6 +4261,7 @@ jobs:
               private val tappedAt = HashMap<String, Long>()
               private var waitingLoading = false
               private var loadWaitStreak = 0
+              private var lastRoundAt = 0L
 
               // v3.71 performance: caches taake har round mein wohi mehnga kaam
               // dobara na ho (prefs reads, date format, tree scans). Behavior same.
@@ -4286,6 +4294,12 @@ jobs:
 
               // wait time between rounds (ms)
               private fun settle(): Long = 1500L - speed * 120L
+
+              // Unfollow ki raftaar Follow wali speed setting se hi chalegi:
+              // speed zyada = confirm sheet ka wait kam. Pehle har unfollow par
+              // fix 700ms + 450ms rukna parta tha, is liye unfollow sust tha.
+              private fun unfollowWait(): Long = (620L - speed * 45L).coerceIn(170L, 575L)
+              private fun confirmWait(): Long = (420L - speed * 25L).coerceIn(170L, 395L)
 
               // insaan jaisa andaaz: har round ka wait thora upar-neeche
               private fun settleJ(): Long {
@@ -4570,9 +4584,9 @@ jobs:
                   when {
                       blocked -> { status = "DEACTIVATED"; color = Color.rgb(255, 82, 102) }
                       delaySecsLeft > 0 -> { status = "SCHEDULED"; color = Color.rgb(245, 158, 11) }
-                      running && paused -> { status = "PAUSED"; color = Color.rgb(245, 158, 11) }
+                      running && paused -> { status = "PAUSE"; color = Color.rgb(245, 158, 11) }
                       running && waitingLoading -> { status = "LOADING"; color = Color.rgb(245, 158, 11) }
-                      running -> { status = "RUNNING"; color = Color.rgb(38, 214, 140) }
+                      running -> { status = "PLAY ON"; color = Color.rgb(38, 214, 140) }
                       else -> { status = "READY"; color = Color.rgb(148, 175, 210) }
                   }
                   if (status != lastBarStatus) {
@@ -4587,7 +4601,7 @@ jobs:
                   barWasRunning = running
                   if (tapCount != lastBarCount) {
                       lastBarCount = tapCount
-                      countLabel?.text = if (maxActions in 1..9999) tapCount.toString() + "/" + maxActions else tapCount.toString()
+                      countLabel?.text = tapCount.toString()
                   }
                   speedLabel?.text = (40 + speed * 20).toString() + "/min"
                   // Play button ka rang halat batata hai: hara chal raha,
@@ -4617,6 +4631,14 @@ jobs:
                       if (!running || paused || panel?.visibility != View.VISIBLE) return
                       elapsedSecs++
                       refreshBar()
+                      // Watchdog: kaam kahin atak jaye to 20 second baad khud
+                      // naya round shuru ho jayega, app ruki nahi rahegi
+                      if (lastRoundAt > 0 && System.currentTimeMillis() - lastRoundAt > 20000 && !waitingLoading) {
+                          lastRoundAt = System.currentTimeMillis()
+                          session++
+                          val ws = session
+                          handler.postDelayed({ if (scanMode) scanRound(ws) else round(ws) }, 300)
+                      }
                       hlHandler.postDelayed(this, 1000)
                   }
               }
@@ -4702,9 +4724,11 @@ jobs:
                   statusLabel!!.gravity = Gravity.CENTER
                   statusLabel!!.typeface = Typeface.DEFAULT_BOLD
                   statusLabel!!.setPadding(0, dp(7), 0, 0)
+                  statusLabel!!.text = "READY"
+                  root.addView(statusLabel)
                   countLabel = TextView(this)
                   countLabel!!.setTextColor(Color.WHITE)
-                  countLabel!!.textSize = 26f
+                  countLabel!!.textSize = 19f
                   countLabel!!.setPadding(0, dp(8), 0, 0)
                   countLabel!!.text = "0"
                   countLabel!!.gravity = Gravity.CENTER
@@ -5059,6 +5083,8 @@ jobs:
                       startBtn.text = "START"
                       paintNeon(startBtn)
                   }
+                  paused = false
+                  refreshBar()
               }
 
               // ---------------- Delay start (schedule) ----------------
@@ -5755,15 +5781,13 @@ jobs:
 
               private fun round(s: Int) {
                   if (!running || s != session) return
+                  lastRoundAt = System.currentTimeMillis()
                   if (licBlocked()) { stopForDeactivation(); return }
                   if (!targetInFront()) {
-                      foreignStrikes++
-                      if (foreignStrikes >= 2) {
-                          foreignStrikes = 0
-                          pauseRun()
-                      } else {
-                          handler.postDelayed({ round(s) }, 500)
-                      }
+                      // TikTok samne nahi (popup / doosri app): hamesha ke liye
+                      // pause nahi hoga, thora wait karke khud dobara check hoga.
+                      // Pehle yahin kaam ruk jata tha aur play on lagta tha.
+                      handler.postDelayed({ if (running && s == session && !paused) round(s) }, 800)
                       return
                   }
                   foreignStrikes = 0
@@ -5965,7 +5989,7 @@ jobs:
                       pendingUnfollow = false
                       if (cr.width() > 0) tapOne(cr.centerX(), cr.centerY())
                       else if (found.isNotEmpty()) tapOne(found[0].centerX(), found[0].centerY())
-                      handler.postDelayed({ if (running && s == session) afterTaps(s) }, 450)
+                      handler.postDelayed({ if (running && s == session) round(s) }, confirmWait())
                       return
                   }
                   var nodes = allNodes.filter { it !in confirms }
@@ -6017,7 +6041,7 @@ jobs:
                               tapCount++
                               recordStats(1)
                               pendingUnfollow = true
-                              handler.postDelayed({ if (running && s == session) round(s) }, 700)
+                              handler.postDelayed({ if (running && s == session) round(s) }, unfollowWait())
                           }
                           cooled > 0 && loadWaitStreak < 2 -> waitForFresh(s)
                           else -> afterTaps(s)
@@ -6087,14 +6111,14 @@ jobs:
                   }
                   if (tapped) {
                       // Confirm sheet khulne ka wait, phir agla round usi ko tap karega
-                      handler.postDelayed({ if (running && s == session) round(s) }, 700)
+                      handler.postDelayed({ if (running && s == session) round(s) }, unfollowWait())
                   } else if (found.isNotEmpty()) {
                       val r = found[0]
                       tapOne(r.centerX(), r.centerY())
                       tapCount++
                       recordStats(1)
                       pendingUnfollow = true
-                      handler.postDelayed({ if (running && s == session) round(s) }, 700)
+                      handler.postDelayed({ if (running && s == session) round(s) }, unfollowWait())
                   } else {
                       // Aakhri raasta: grey button rang se dhoondo aur tap karo
                       greyFallback { rects ->
@@ -6105,7 +6129,7 @@ jobs:
                                   tapCount++
                                   recordStats(1)
                                   pendingUnfollow = true
-                                  handler.postDelayed({ if (running && s == session) round(s) }, 700)
+                                  handler.postDelayed({ if (running && s == session) round(s) }, unfollowWait())
                               } else {
                                   afterTaps(s)
                               }
@@ -6462,7 +6486,7 @@ jobs:
                       for (gx in 0 until gw) {
                           val c = px[(gy * step + step / 2) * w + (gx * step + step / 2)]
                           val d = Math.abs(Color.red(c) - tr) + Math.abs(Color.green(c) - tg) + Math.abs(Color.blue(c) - tb)
-                          match[gy * gw + gx] = d <= 18
+                          match[gy * gw + gx] = d <= 70
                       }
                   }
                   val seen = BooleanArray(gw * gh)
@@ -7325,7 +7349,7 @@ jobs:
 
               fun trialActive(ctx: Context): Boolean = trialLeftMs(ctx) > 0
 
-              fun canRun(ctx: Context): Boolean = allowed(ctx) || trialActive(ctx)
+              fun canRun(ctx: Context): Boolean = !ctx.getSharedPreferences("ac", Context.MODE_PRIVATE).getBoolean("licExpired", false) && (allowed(ctx) || trialActive(ctx))
 
               private fun prefs(ctx: Context) = ctx.getSharedPreferences("trial", Context.MODE_PRIVATE)
 
