@@ -1,0 +1,970 @@
+name: Build SherazAI
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Install Android NDK and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Create project files
+        run: |
+          mkdir -p app/src/main/java/com/sheraxkhan/sherazai
+          mkdir -p app/src/main/cpp
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+
+          cat > app/build.gradle.kts << 'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.sheraxkhan.sherazai"
+              compileSdk = 34
+              ndkVersion = "26.1.10909125"
+
+              signingConfigs {
+                  create("fixed") {
+                      storeFile = file("fixed.keystore")
+                      storePassword = "sherazai123"
+                      keyAlias = "sherazai"
+                      keyPassword = "sherazai123"
+                      storeType = "pkcs12"
+                  }
+              }
+              buildTypes {
+                  getByName("debug") {
+                      signingConfig = signingConfigs.getByName("fixed")
+                  }
+              }
+
+              defaultConfig {
+                  applicationId = "com.sheraxkhan.sherazai"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+                  ndk {
+                      abiFilters += listOf("arm64-v8a")
+                  }
+                  externalNativeBuild {
+                      cmake {
+                          cppFlags += listOf("-O3")
+                          arguments += listOf(
+                              "-DBUILD_SHARED_LIBS=OFF",
+                              "-DGGML_NATIVE=OFF",
+                              "-DGGML_LLAMAFILE=OFF",
+                              "-DLLAMA_BUILD_TESTS=OFF",
+                              "-DLLAMA_BUILD_EXAMPLES=OFF",
+                              "-DLLAMA_BUILD_SERVER=OFF",
+                              "-DLLAMA_BUILD_COMMON=OFF",
+                              "-DLLAMA_CURL=OFF"
+                          )
+                      }
+                  }
+              }
+
+              externalNativeBuild {
+                  cmake {
+                      path = file("src/main/cpp/CMakeLists.txt")
+                      version = "3.22.1"
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+              <queries>
+                  <package android:name="com.whatsapp" />
+                  <package android:name="com.instagram.android" />
+                  <package android:name="com.facebook.katana" />
+                  <package android:name="com.zhiliaoapp.musically" />
+                  <package android:name="com.ss.android.ugc.trill" />
+                  <package android:name="com.snapchat.android" />
+                  <package android:name="com.google.android.youtube" />
+                  <intent>
+                      <action android:name="android.speech.RecognitionService" />
+                  </intent>
+              </queries>
+
+              <application
+                  android:label="Sheraz AI"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:theme="@style/AppTheme"
+                  android:usesCleartextTraffic="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/res/values/themes.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:windowBackground">#05070F</item>
+                  <item name="android:statusBarColor">#05070F</item>
+                  <item name="android:navigationBarColor">#05070F</item>
+                  <item name="android:colorAccent">#FF7A18</item>
+              </style>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_launcher_foreground.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#05070F" android:pathData="M0,0h108v108h-108z" />
+              <path android:strokeColor="#2EA8FF" android:strokeWidth="3" android:fillColor="#00000000"
+                  android:pathData="M54,14 a40,40 0 1,0 0.1,0" />
+              <path android:strokeColor="#FF7A18" android:strokeWidth="4" android:fillColor="#00000000"
+                  android:pathData="M54,26 a28,28 0 1,0 0.1,0" />
+              <path android:fillColor="#FFB347"
+                  android:pathData="M54,38 a16,16 0 1,0 0.1,0" />
+              <path android:fillColor="#FFF3E0"
+                  android:pathData="M54,46 a8,8 0 1,0 0.1,0" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_foreground" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+
+          cat > app/src/main/cpp/CMakeLists.txt << 'EOF'
+          cmake_minimum_required(VERSION 3.22.1)
+          project(sherazai)
+
+          add_subdirectory(llama.cpp)
+
+          add_library(sherazai SHARED sherazai_jni.cpp)
+          target_compile_features(sherazai PRIVATE cxx_std_17)
+          target_link_libraries(sherazai llama android log)
+          EOF
+
+          cat > app/src/main/cpp/sherazai_jni.cpp << 'EOF'
+          #include <jni.h>
+          #include <android/log.h>
+          #include <string>
+          #include <vector>
+          #include <mutex>
+          #include "llama.h"
+
+          #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SherazAI", __VA_ARGS__)
+
+          static llama_model * g_model = nullptr;
+          static llama_context * g_ctx = nullptr;
+          static const llama_vocab * g_vocab = nullptr;
+          static std::mutex g_mutex;
+
+          extern "C" JNIEXPORT jboolean JNICALL
+          Java_com_sheraxkhan_sherazai_LlamaBridge_loadModel(JNIEnv * env, jobject, jstring jpath) {
+              std::lock_guard<std::mutex> lock(g_mutex);
+              if (g_ctx) return JNI_TRUE;
+              const char * path = env->GetStringUTFChars(jpath, nullptr);
+              llama_backend_init();
+              llama_model_params mparams = llama_model_default_params();
+              mparams.use_mmap = true;
+              g_model = llama_model_load_from_file(path, mparams);
+              env->ReleaseStringUTFChars(jpath, path);
+              if (!g_model) { LOGI("model load failed"); return JNI_FALSE; }
+              g_vocab = llama_model_get_vocab(g_model);
+              llama_context_params cparams = llama_context_default_params();
+              cparams.n_ctx = 2048;
+              cparams.n_batch = 512;
+              cparams.n_threads = 4;
+              cparams.n_threads_batch = 4;
+              g_ctx = llama_init_from_model(g_model, cparams);
+              if (!g_ctx) { LOGI("context init failed"); return JNI_FALSE; }
+              LOGI("model ready");
+              return JNI_TRUE;
+          }
+
+          extern "C" JNIEXPORT jstring JNICALL
+          Java_com_sheraxkhan_sherazai_LlamaBridge_generate(JNIEnv * env, jobject, jstring jprompt, jint maxTokens) {
+              std::lock_guard<std::mutex> lock(g_mutex);
+              if (!g_ctx || !g_vocab) return env->NewStringUTF("");
+              const char * cprompt = env->GetStringUTFChars(jprompt, nullptr);
+              std::string prompt(cprompt);
+              env->ReleaseStringUTFChars(jprompt, cprompt);
+
+              llama_kv_cache_clear(g_ctx);
+
+              int n_prompt = -llama_tokenize(g_vocab, prompt.c_str(), (int32_t)prompt.size(),
+                                             nullptr, 0, false, true);
+              if (n_prompt <= 0) return env->NewStringUTF("");
+              std::vector<llama_token> tokens(n_prompt);
+              if (llama_tokenize(g_vocab, prompt.c_str(), (int32_t)prompt.size(),
+                                 tokens.data(), n_prompt, false, true) < 0) {
+                  return env->NewStringUTF("");
+              }
+
+              llama_batch batch = llama_batch_get_one(tokens.data(), (int32_t)tokens.size());
+              if (llama_decode(g_ctx, batch) != 0) return env->NewStringUTF("");
+
+              llama_sampler * smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
+              llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
+              llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.9f, 1));
+              llama_sampler_chain_add(smpl, llama_sampler_init_temp(0.7f));
+              llama_sampler_chain_add(smpl, llama_sampler_init_dist(1234));
+
+              std::string out;
+              char piece[256];
+              for (int i = 0; i < maxTokens; i++) {
+                  llama_token id = llama_sampler_sample(smpl, g_ctx, -1);
+                  llama_sampler_accept(smpl, id);
+                  if (llama_vocab_is_eog(g_vocab, id)) break;
+                  int n = llama_token_to_piece(g_vocab, id, piece, sizeof(piece), 0, false);
+                  if (n > 0) out.append(piece, n);
+                  llama_batch next = llama_batch_get_one(&id, 1);
+                  if (llama_decode(g_ctx, next) != 0) break;
+              }
+              llama_sampler_free(smpl);
+              return env->NewStringUTF(out.c_str());
+          }
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/sherazai/LlamaBridge.kt << 'EOF'
+          package com.sheraxkhan.sherazai
+
+          object LlamaBridge {
+              init {
+                  System.loadLibrary("sherazai")
+              }
+
+              external fun loadModel(path: String): Boolean
+              external fun generate(prompt: String, maxTokens: Int): String
+          }
+          EOF
+
+          cat > app/src/main/java/com/sheraxkhan/sherazai/MainActivity.kt << 'EOF'
+          package com.sheraxkhan.sherazai
+
+          import android.Manifest
+          import android.app.Activity
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.net.Uri
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.speech.RecognitionListener
+          import android.speech.RecognizerIntent
+          import android.speech.SpeechRecognizer
+          import android.speech.tts.TextToSpeech
+          import android.view.Gravity
+          import android.view.View
+          import android.widget.Button
+          import android.widget.CheckBox
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.ProgressBar
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import android.widget.Toast
+          import java.io.File
+          import java.io.FileOutputStream
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.text.SimpleDateFormat
+          import java.util.Calendar
+          import java.util.Date
+          import java.util.Locale
+          import kotlin.concurrent.thread
+          import kotlin.math.sin
+
+          class OrbView(activity: Activity) : View(activity) {
+              private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+              private var phase = 0f
+              private val handler = Handler(Looper.getMainLooper())
+              private val tick = object : Runnable {
+                  override fun run() {
+                      phase += 0.08f
+                      invalidate()
+                      handler.postDelayed(this, 50)
+                  }
+              }
+
+              init { handler.post(tick) }
+
+              override fun onDetachedFromWindow() {
+                  handler.removeCallbacks(tick)
+                  super.onDetachedFromWindow()
+              }
+
+              override fun onDraw(canvas: Canvas) {
+                  super.onDraw(canvas)
+                  val cx = width / 2f
+                  val cy = height / 2f
+                  val base = minOf(width, height) / 2f
+                  val pulse = 1f + 0.05f * sin(phase.toDouble()).toFloat()
+                  // outer blue ring
+                  paint.style = Paint.Style.STROKE
+                  paint.color = Color.parseColor("#2EA8FF")
+                  paint.strokeWidth = 4f
+                  canvas.drawCircle(cx, cy, base * 0.92f * pulse, paint)
+                  // rotating dots
+                  paint.style = Paint.Style.FILL
+                  for (i in 0 until 12) {
+                      val a = phase + i * (Math.PI * 2 / 12)
+                      val r = base * 0.92f * pulse
+                      canvas.drawCircle(cx + (r * kotlin.math.cos(a)).toFloat(),
+                          cy + (r * kotlin.math.sin(a)).toFloat(), 5f, paint)
+                  }
+                  // orange ring
+                  paint.style = Paint.Style.STROKE
+                  paint.color = Color.parseColor("#FF7A18")
+                  paint.strokeWidth = 7f
+                  canvas.drawCircle(cx, cy, base * 0.66f * pulse, paint)
+                  // core
+                  paint.style = Paint.Style.FILL
+                  paint.color = Color.parseColor("#FFB347")
+                  canvas.drawCircle(cx, cy, base * 0.42f * pulse, paint)
+                  paint.color = Color.parseColor("#FFF3E0")
+                  canvas.drawCircle(cx, cy, base * 0.20f * pulse, paint)
+              }
+          }
+
+          class MainActivity : Activity(), TextToSpeech.OnInitListener {
+
+              private val modelUrl =
+                  "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+              private val modelName = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+
+              private lateinit var statusText: TextView
+              private lateinit var progress: ProgressBar
+              private lateinit var chatBox: LinearLayout
+              private lateinit var chatScroll: ScrollView
+              private lateinit var input: EditText
+              private lateinit var taskInput: EditText
+              private lateinit var taskBox: LinearLayout
+              private var modelReady = false
+              private var busy = false
+              private var tts: TextToSpeech? = null
+              private var voiceOn = false
+              private var recognizer: SpeechRecognizer? = null
+              private val history = mutableListOf<Pair<String, String>>()
+
+              private val routine = listOf(
+                  "WhatsApp customers check",
+                  "TikTok post",
+                  "Instagram check / post",
+                  "Facebook check / post",
+                  "Snapchat check"
+              )
+
+              private fun prefs() = getSharedPreferences("sherazai", MODE_PRIVATE)
+              private fun today(): String =
+                  SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+              private fun card(): LinearLayout {
+                  val l = LinearLayout(this)
+                  l.orientation = LinearLayout.VERTICAL
+                  l.setPadding(dp(14), dp(12), dp(14), dp(12))
+                  val bg = GradientDrawable()
+                  bg.setColor(Color.parseColor("#0B1226"))
+                  bg.cornerRadius = dp(16).toFloat()
+                  bg.setStroke(dp(1), Color.parseColor("#1E3A5F"))
+                  l.background = bg
+                  val lp = LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT,
+                      LinearLayout.LayoutParams.WRAP_CONTENT
+                  )
+                  lp.setMargins(dp(12), dp(6), dp(12), dp(6))
+                  l.layoutParams = lp
+                  return l
+              }
+
+              private fun label(text: String, size: Float, color: String, bold: Boolean = false): TextView {
+                  val t = TextView(this)
+                  t.text = text
+                  t.textSize = size
+                  t.setTextColor(Color.parseColor(color))
+                  if (bold) t.typeface = Typeface.DEFAULT_BOLD
+                  return t
+              }
+
+              private fun btn(text: String, onClick: () -> Unit): Button {
+                  val b = Button(this)
+                  b.text = text
+                  b.textSize = 13f
+                  b.setTextColor(Color.WHITE)
+                  val bg = GradientDrawable(
+                      GradientDrawable.Orientation.LEFT_RIGHT,
+                      intArrayOf(Color.parseColor("#FF7A18"), Color.parseColor("#2EA8FF"))
+                  )
+                  bg.cornerRadius = dp(20).toFloat()
+                  b.background = bg
+                  b.setPadding(dp(12), dp(6), dp(12), dp(6))
+                  val lp = LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.WRAP_CONTENT,
+                      LinearLayout.LayoutParams.WRAP_CONTENT
+                  )
+                  lp.setMargins(dp(4), dp(4), dp(4), dp(4))
+                  b.layoutParams = lp
+                  b.setOnClickListener { onClick() }
+                  return b
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  tts = TextToSpeech(this, this)
+
+                  val rootScroll = ScrollView(this)
+                  rootScroll.setBackgroundColor(Color.parseColor("#05070F"))
+                  val root = LinearLayout(this)
+                  root.orientation = LinearLayout.VERTICAL
+                  rootScroll.addView(root)
+                  setContentView(rootScroll)
+
+                  // Header with orb
+                  val orb = OrbView(this)
+                  val orbLp = LinearLayout.LayoutParams(dp(170), dp(170))
+                  orbLp.gravity = Gravity.CENTER_HORIZONTAL
+                  orbLp.setMargins(0, dp(18), 0, 0)
+                  orb.layoutParams = orbLp
+                  root.addView(orb)
+
+                  val title = label("S H E R A Z   A I", 30f, "#FFFFFF", true)
+                  title.gravity = Gravity.CENTER
+                  root.addView(title)
+
+                  val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                  val greet = when {
+                      hour < 12 -> "Good morning, Sheraz"
+                      hour < 17 -> "Good afternoon, Sheraz"
+                      else -> "Good evening, Sheraz"
+                  }
+                  val greetText = label(greet, 16f, "#FFB347")
+                  greetText.gravity = Gravity.CENTER
+                  root.addView(greetText)
+
+                  val dev = label("Developed by Sheraz Lashari", 12f, "#7E93B8")
+                  dev.gravity = Gravity.CENTER
+                  root.addView(dev)
+
+                  statusText = label("Model check kar raha hun...", 14f, "#A9BCD9")
+                  statusText.gravity = Gravity.CENTER
+                  statusText.setPadding(dp(12), dp(10), dp(12), dp(2))
+                  root.addView(statusText)
+
+                  progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+                  progress.max = 100
+                  progress.visibility = View.GONE
+                  val pLp = LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, dp(10)
+                  )
+                  pLp.setMargins(dp(24), dp(6), dp(24), dp(6))
+                  progress.layoutParams = pLp
+                  root.addView(progress)
+
+                  // App buttons
+                  val appsCard = card()
+                  appsCard.addView(label("Mere Apps (sirf khulenge, AI login nahi karta)", 14f, "#FFFFFF", true))
+                  val appsRow1 = LinearLayout(this)
+                  appsRow1.orientation = LinearLayout.HORIZONTAL
+                  appsRow1.addView(btn("WhatsApp") { openApp("com.whatsapp", "https://web.whatsapp.com") })
+                  appsRow1.addView(btn("Instagram") { openApp("com.instagram.android", "https://www.instagram.com") })
+                  appsRow1.addView(btn("Facebook") { openApp("com.facebook.katana", "https://www.facebook.com") })
+                  appsCard.addView(appsRow1)
+                  val appsRow2 = LinearLayout(this)
+                  appsRow2.orientation = LinearLayout.HORIZONTAL
+                  appsRow2.addView(btn("TikTok") { openApp("com.zhiliaoapp.musically", "https://www.tiktok.com") })
+                  appsRow2.addView(btn("Snapchat") { openApp("com.snapchat.android", "https://www.snapchat.com") })
+                  appsRow2.addView(btn("YouTube") { openApp("com.google.android.youtube", "https://www.youtube.com") })
+                  appsCard.addView(appsRow2)
+                  root.addView(appsCard)
+
+                  // Quick actions
+                  val quickCard = card()
+                  quickCard.addView(label("Quick Actions", 14f, "#FFFFFF", true))
+                  val qRow = LinearLayout(this)
+                  qRow.orientation = LinearLayout.HORIZONTAL
+                  qRow.addView(btn("Caption likho") {
+                      input.setText("Meri TikTok video ke liye English caption likho: ")
+                      input.setSelection(input.text.length)
+                  })
+                  qRow.addView(btn("Customer reply") {
+                      input.setText("Customer ko English mein polite reply likho: ")
+                      input.setSelection(input.text.length)
+                  })
+                  qRow.addView(btn("Aaj ki briefing") { showBriefing() })
+                  quickCard.addView(qRow)
+                  val voiceRow = LinearLayout(this)
+                  voiceRow.orientation = LinearLayout.HORIZONTAL
+                  val voiceBtn = btn("Awaz: OFF") { }
+                  voiceBtn.setOnClickListener {
+                      voiceOn = !voiceOn
+                      voiceBtn.text = if (voiceOn) "Awaz: ON" else "Awaz: OFF"
+                      if (voiceOn) speak("Assalam o alaikum Sheraz, main Sheraz AI hun.")
+                  }
+                  voiceRow.addView(voiceBtn)
+                  voiceRow.addView(btn("Bol kar likho") { startListening() })
+                  quickCard.addView(voiceRow)
+                  root.addView(quickCard)
+
+                  // Routine checklist
+                  val routineCard = card()
+                  routineCard.addView(label("Aaj ka Routine", 14f, "#FFFFFF", true))
+                  routine.forEachIndexed { i, name ->
+                      val cb = CheckBox(this)
+                      cb.text = name
+                      cb.setTextColor(Color.parseColor("#E8F0FF"))
+                      cb.textSize = 15f
+                      cb.isChecked = prefs().getBoolean("routine_${today()}_$i", false)
+                      cb.setOnCheckedChangeListener { _, checked ->
+                          prefs().edit().putBoolean("routine_${today()}_$i", checked).apply()
+                      }
+                      routineCard.addView(cb)
+                  }
+                  root.addView(routineCard)
+
+                  // Tasks
+                  val tasksCard = card()
+                  tasksCard.addView(label("Tasks", 14f, "#FFFFFF", true))
+                  taskBox = LinearLayout(this)
+                  taskBox.orientation = LinearLayout.VERTICAL
+                  tasksCard.addView(taskBox)
+                  val taskRow = LinearLayout(this)
+                  taskRow.orientation = LinearLayout.HORIZONTAL
+                  taskInput = EditText(this)
+                  taskInput.hint = "Naya task likho..."
+                  taskInput.setTextColor(Color.WHITE)
+                  taskInput.setHintTextColor(Color.parseColor("#7E93B8"))
+                  taskInput.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                  taskRow.addView(taskInput)
+                  taskRow.addView(btn("Add") {
+                      val t = taskInput.text.toString().trim()
+                      if (t.isNotEmpty()) {
+                          val tasks = loadTasks().toMutableList()
+                          tasks.add(t)
+                          saveTasks(tasks)
+                          taskInput.setText("")
+                          renderTasks()
+                      }
+                  })
+                  tasksCard.addView(taskRow)
+                  root.addView(tasksCard)
+                  renderTasks()
+
+                  // Chat
+                  val chatCard = card()
+                  chatCard.addView(label("Sheraz AI se baat karo (offline)", 14f, "#FFFFFF", true))
+                  chatScroll = ScrollView(this)
+                  chatScroll.layoutParams = LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, dp(320)
+                  )
+                  chatBox = LinearLayout(this)
+                  chatBox.orientation = LinearLayout.VERTICAL
+                  chatScroll.addView(chatBox)
+                  chatCard.addView(chatScroll)
+                  val inputRow = LinearLayout(this)
+                  inputRow.orientation = LinearLayout.HORIZONTAL
+                  input = EditText(this)
+                  input.hint = "Sawal likho..."
+                  input.setTextColor(Color.WHITE)
+                  input.setHintTextColor(Color.parseColor("#7E93B8"))
+                  input.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                  inputRow.addView(input)
+                  inputRow.addView(btn("Bhejo") { sendChat() })
+                  chatCard.addView(inputRow)
+                  chatCard.addView(label(
+                      "Yaad rakhne ke liye likho: Yaad rakho: ...", 12f, "#7E93B8"
+                  ))
+                  root.addView(chatCard)
+
+                  addChat("Sheraz AI", "Assalam o alaikum Sheraz! Main aap ki apni offline AI hun. Model tayyar ho jaye to sawal poochho.")
+
+                  ensureModel()
+              }
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      tts?.language = Locale.US
+                  }
+              }
+
+              override fun onDestroy() {
+                  tts?.stop()
+                  tts?.shutdown()
+                  recognizer?.destroy()
+                  super.onDestroy()
+              }
+
+              private fun speak(text: String) {
+                  if (!voiceOn) return
+                  tts?.speak(text.take(500), TextToSpeech.QUEUE_FLUSH, null, "sherazai")
+              }
+
+              private fun openApp(pkg: String, web: String) {
+                  val launch = packageManager.getLaunchIntentForPackage(pkg)
+                  if (launch != null) {
+                      startActivity(launch)
+                  } else {
+                      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web)))
+                  }
+              }
+
+              private fun loadTasks(): List<String> {
+                  val raw = prefs().getString("tasks", "") ?: ""
+                  return if (raw.isEmpty()) emptyList() else raw.split("\n")
+              }
+
+              private fun saveTasks(tasks: List<String>) {
+                  prefs().edit().putString("tasks", tasks.joinToString("\n")).apply()
+              }
+
+              private fun renderTasks() {
+                  taskBox.removeAllViews()
+                  val tasks = loadTasks()
+                  if (tasks.isEmpty()) {
+                      taskBox.addView(label("Koi task nahi hai.", 13f, "#7E93B8"))
+                      return
+                  }
+                  tasks.forEach { t ->
+                      val cb = CheckBox(this)
+                      cb.text = t
+                      cb.setTextColor(Color.parseColor("#E8F0FF"))
+                      cb.textSize = 15f
+                      cb.setOnCheckedChangeListener { _, checked ->
+                          if (checked) {
+                              val list = loadTasks().toMutableList()
+                              list.remove(t)
+                              saveTasks(list)
+                              renderTasks()
+                          }
+                      }
+                      taskBox.addView(cb)
+                  }
+              }
+
+              private fun showBriefing() {
+                  val dateStr = SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.ENGLISH).format(Date())
+                  val pendingRoutine = routine.filterIndexed { i, _ ->
+                      !prefs().getBoolean("routine_${today()}_$i", false)
+                  }
+                  val tasks = loadTasks()
+                  val sb = StringBuilder()
+                  sb.append("Aaj ki briefing, Sheraz.\n")
+                  sb.append(dateStr).append("\n\n")
+                  sb.append("Routine baqi hai: ")
+                  sb.append(if (pendingRoutine.isEmpty()) "sab ho gaya, shabash!" else pendingRoutine.joinToString(", "))
+                  sb.append("\n\nTasks: ")
+                  sb.append(if (tasks.isEmpty()) "koi task nahi." else tasks.joinToString("; "))
+                  val text = sb.toString()
+                  addChat("Briefing", text)
+                  speak(text)
+              }
+
+              private fun addChat(who: String, text: String) {
+                  val t = label("$who: $text", 15f, if (who == "Sheraz") "#FFB347" else "#E8F0FF")
+                  t.setPadding(dp(6), dp(6), dp(6), dp(6))
+                  chatBox.addView(t)
+                  chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
+              }
+
+              private fun memoryNotes(): String = prefs().getString("memory", "") ?: ""
+
+              private fun systemPrompt(): String {
+                  val notes = memoryNotes()
+                  return "Tum Sheraz AI ho, Sheraz Lashari ke personal offline assistant. " +
+                      "Default Roman Urdu mein short aur helpful jawab do. " +
+                      "Caption ya customer reply manga jaye to English mein likho. " +
+                      "Sheraz TapX aur PostX apps bechta hai. WhatsApp support number 03458017143 hai. " +
+                      "Tum WhatsApp, Instagram, Facebook, TikTok ya Snapchat mein login nahi kar sakte, " +
+                      "sirf mashwara, caption, reply aur routine mein madad kar sakte ho. " +
+                      if (notes.isNotEmpty()) "Yaad rakhi hui baatein: $notes" else ""
+              }
+
+              private fun buildPrompt(userText: String): String {
+                  val sb = StringBuilder()
+                  sb.append("<|im_start|>system\n").append(systemPrompt()).append("<|im_end|>\n")
+                  for ((u, a) in history.takeLast(4)) {
+                      sb.append("<|im_start|>user\n").append(u).append("<|im_end|>\n")
+                      sb.append("<|im_start|>assistant\n").append(a).append("<|im_end|>\n")
+                  }
+                  sb.append("<|im_start|>user\n").append(userText).append("<|im_end|>\n")
+                  sb.append("<|im_start|>assistant\n")
+                  return sb.toString()
+              }
+
+              private fun sendChat() {
+                  val text = input.text.toString().trim()
+                  if (text.isEmpty()) return
+                  if (text.lowercase().startsWith("yaad rakho:")) {
+                      val note = text.substringAfter(":").trim()
+                      if (note.isNotEmpty()) {
+                          val old = memoryNotes()
+                          val updated = if (old.isEmpty()) note else "$old; $note"
+                          prefs().edit().putString("memory", updated).apply()
+                          addChat("Sheraz", text)
+                          addChat("Sheraz AI", "Yaad kar liya: $note")
+                          input.setText("")
+                          return
+                      }
+                  }
+                  if (!modelReady) {
+                      Toast.makeText(this, "Model abhi tayyar nahi, thoda intezar karo", Toast.LENGTH_LONG).show()
+                      return
+                  }
+                  if (busy) return
+                  busy = true
+                  input.setText("")
+                  addChat("Sheraz", text)
+                  statusText.text = "Sheraz AI soch raha hai..."
+                  thread {
+                      val reply = try {
+                          LlamaBridge.generate(buildPrompt(text), 256).trim()
+                      } catch (e: Exception) {
+                          ""
+                      }
+                      runOnUiThread {
+                          busy = false
+                          statusText.text = "Ready — offline"
+                          val finalReply = if (reply.isEmpty())
+                              "Maazrat Sheraz, jawab nahi ban saka. Dobara try karo." else reply
+                          history.add(Pair(text, finalReply))
+                          addChat("Sheraz AI", finalReply)
+                          speak(finalReply)
+                      }
+                  }
+              }
+
+              private fun ensureModel() {
+                  val file = File(filesDir, modelName)
+                  if (file.exists() && file.length() > 100_000_000L) {
+                      loadModel(file)
+                      return
+                  }
+                  statusText.text = "Pehli dafa model download ho raha hai (~470 MB). Internet ON rakho, app band na karo."
+                  progress.visibility = View.VISIBLE
+                  progress.progress = 0
+                  thread {
+                      try {
+                          val part = File(filesDir, "$modelName.part")
+                          val conn = URL(modelUrl).openConnection() as HttpURLConnection
+                          conn.connectTimeout = 30000
+                          conn.readTimeout = 60000
+                          conn.instanceFollowRedirects = true
+                          conn.connect()
+                          val total = conn.contentLengthLong
+                          var done = 0L
+                          conn.inputStream.use { inputStream ->
+                              FileOutputStream(part).use { out ->
+                                  val buf = ByteArray(64 * 1024)
+                                  while (true) {
+                                      val n = inputStream.read(buf)
+                                      if (n <= 0) break
+                                      out.write(buf, 0, n)
+                                      done += n
+                                      if (total > 0) {
+                                          val pct = (done * 100 / total).toInt()
+                                          runOnUiThread {
+                                              progress.progress = pct
+                                              statusText.text = "Model download: $pct% — app band na karo"
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                          if (part.length() < 100_000_000L) throw Exception("download incomplete")
+                          if (file.exists()) file.delete()
+                          part.renameTo(file)
+                          runOnUiThread {
+                              progress.visibility = View.GONE
+                              loadModel(file)
+                          }
+                      } catch (e: Exception) {
+                          runOnUiThread {
+                              progress.visibility = View.GONE
+                              statusText.text = "Download fail ho gaya. Internet check karke app dobara kholo."
+                          }
+                      }
+                  }
+              }
+
+              private fun loadModel(file: File) {
+                  statusText.text = "Model load ho raha hai..."
+                  thread {
+                      val ok = try {
+                          LlamaBridge.loadModel(file.absolutePath)
+                      } catch (e: Exception) {
+                          false
+                      }
+                      runOnUiThread {
+                          modelReady = ok
+                          statusText.text = if (ok) "Ready — offline" else
+                              "Model load nahi hua. App dobara kholo."
+                          if (ok) addChat("Sheraz AI", "Model tayyar hai, ab main bilkul offline chalunga.")
+                      }
+                  }
+              }
+
+              private fun startListening() {
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7)
+                      Toast.makeText(this, "Mic ki ijazat do, phir dobara dabao", Toast.LENGTH_LONG).show()
+                      return
+                  }
+                  if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                      Toast.makeText(this, "Is phone par voice typing available nahi", Toast.LENGTH_LONG).show()
+                      return
+                  }
+                  recognizer?.destroy()
+                  recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                  recognizer?.setRecognitionListener(object : RecognitionListener {
+                      override fun onResults(results: Bundle?) {
+                          val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                          if (!matches.isNullOrEmpty()) {
+                              input.setText(matches[0])
+                              input.setSelection(input.text.length)
+                          }
+                      }
+                      override fun onError(error: Int) {
+                          Toast.makeText(this@MainActivity,
+                              "Awaz samajh nahi ayi (kabhi internet chahiye hota hai)",
+                              Toast.LENGTH_LONG).show()
+                      }
+                      override fun onReadyForSpeech(params: Bundle?) {}
+                      override fun onBeginningOfSpeech() {}
+                      override fun onRmsChanged(rmsdB: Float) {}
+                      override fun onBufferReceived(buffer: ByteArray?) {}
+                      override fun onEndOfSpeech() {}
+                      override fun onPartialResults(partialResults: Bundle?) {}
+                      override fun onEvent(eventType: Int, params: Bundle?) {}
+                  })
+                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ur-PK")
+                  recognizer?.startListening(intent)
+                  Toast.makeText(this, "Bolo Sheraz...", Toast.LENGTH_SHORT).show()
+              }
+          }
+          EOF
+
+          cat > build.gradle.kts << 'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat > settings.gradle.kts << 'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "SherazAI"
+          include(":app")
+          EOF
+
+          cat > app/keystore.b64 << 'EOF'
+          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
+          EOF
+
+          base64 -d app/keystore.b64 > app/fixed.keystore
+
+      - name: Clone llama.cpp (pinned b4500)
+        run: git clone --depth 1 --branch b4500 https://github.com/ggml-org/llama.cpp app/src/main/cpp/llama.cpp
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SherazAI-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
